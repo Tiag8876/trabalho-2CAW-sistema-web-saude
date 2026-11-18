@@ -1,16 +1,21 @@
-// Tela provisória da etapa 1: mostra que o front está no ar e consulta /api/saude
+// Tela provisória (etapas 1 e 2): mostra que o front está no ar e consulta /api/saude
 // para provar que front e back estão juntos no mesmo deploy.
 import { useEffect, useState } from 'react';
 
 type Estado = 'carregando' | 'ok' | 'erro';
+type Saude = { banco: 'ok' | 'indisponivel' | 'nao_configurado' };
 
 export default function App() {
   const [estado, setEstado] = useState<Estado>('carregando');
+  const [banco, setBanco] = useState<Saude['banco'] | null>(null);
 
   useEffect(() => {
     fetch('/api/saude')
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then(() => setEstado('ok'))
+      .then((d: Saude) => {
+        setBanco(d.banco);
+        setEstado('ok');
+      })
       .catch(() => setEstado('erro'));
   }, []);
 
@@ -24,7 +29,8 @@ export default function App() {
         <p className="mt-2 text-lg">Encontre a unidade de saúde certa no estado do Rio de Janeiro.</p>
         <p className="mt-6 text-texto-sec" role="status">
           {estado === 'carregando' && 'Verificando a API...'}
-          {estado === 'ok' && 'API no ar. Estrutura do projeto pronta (etapa 1).'}
+          {estado === 'ok' && banco === 'ok' && 'API no ar e banco de dados conectado (etapa 2).'}
+          {estado === 'ok' && banco !== 'ok' && 'API no ar em modo offline: usando as amostras reais de 18/11/2026 (etapa 2).'}
           {estado === 'erro' && 'Não foi possível falar com a API.'}
         </p>
       </main>
