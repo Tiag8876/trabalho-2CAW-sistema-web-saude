@@ -35,3 +35,12 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
 **O que foi feito / correções:**
 - Documentação atual da Vercel conferida: Express é detectado sem configuração, mas `express.static()` é ignorado; os estáticos precisam sair do build do Vite. Por isso o Express fica em `api/index.ts` e o `vercel.json` só tem duas regras de roteamento.
 - Build da Vercel simulado aqui com `vercel build` (sem login) e a função gerada foi executada e testada com sucesso antes de pedir o deploy.
+
+## 3. Link da Vercel e etapa 2 – banco e carga (18/11/2026)
+**Pedido:** usuário enviou `https://2caw-sistema-saude.vercel.app`; seguir para a etapa 2.
+
+**O que aconteceu / correções:**
+- O link respondia 404 em todas as rotas: a Vercel publica o `main`, que só tinha o PDF. Combinado: o usuário troca o branch de produção (Settings → Environments → Production → Branch Tracking) para `claude/adoring-fermat-sbo32i`.
+- O `fetch` do Node não usava o proxy da máquina ("fetch failed"); resolvido com `NODE_USE_ENV_PROXY=1` nos scripts de carga.
+- A caixa de coordenadas válidas do RJ foi ajustada; 3 unidades ficaram "sem localização no mapa" porque o CNES traz coordenadas no mar (latitude de −23,8 a −24,0). Elas continuam na lista.
+- Resultado: 92 municípios (16.055.174 habitantes no Censo 2022) e 4.126 unidades (2.250 UBS, 1.023 policlínicas, 470 hospitais, 209 CAPS, 174 UPA/pronto-socorro, 164 maternidades pela regra derivada).

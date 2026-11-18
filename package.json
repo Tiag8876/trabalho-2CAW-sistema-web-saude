@@ -11,7 +11,10 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "db:migrar": "tsx scripts/migrar.ts",
+    "carga:ibge": "NODE_USE_ENV_PROXY=1 tsx scripts/carga-ibge.ts",
+    "carga:cnes": "NODE_USE_ENV_PROXY=1 tsx scripts/carga-cnes.ts"
   },
   "dependencies": {
     "express": "^5.3.0",
@@ -27,13 +30,16 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/supertest": "^7.2.1",
+    "@types/yauzl": "^3.4.0",
     "@vitejs/plugin-react": "^6.3.0",
     "concurrently": "^10.0.7",
+    "csv-parse": "^7.0.3",
     "supertest": "^7.3.2",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "yauzl": "^3.4.0"
   }
 }

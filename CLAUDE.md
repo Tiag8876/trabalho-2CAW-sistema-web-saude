@@ -65,3 +65,8 @@ Bussolinha redonda com rosto, agulha âmbar como topete, SVG com partes animáve
 - Branch de trabalho: `claude/adoring-fermat-sbo32i`.
 - Commits pequenos, em português, formato `tipo: descrição` com tipos `feat`, `fix`, `docs`, `dados`, `teste`, `estilo`, `chore`.
 - O usuário não roda nada localmente e não temos acesso à conta Vercel: passar passo a passo exato quando ele precisar clicar.
+
+## Notas da máquina de desenvolvimento
+- O `fetch` do Node só passa pelo proxy desta máquina com `NODE_USE_ENV_PROXY=1` (já está nos scripts `carga:*`).
+- Postgres local: `service postgresql start`; banco `bussola`, usuário/senha `postgres`/`postgres`; `.env` com `DATABASE_URL` local.
+- Ordem da carga: `npm run db:migrar` → `npm run carga:ibge` → `npm run carga:cnes -- --baixar`.
