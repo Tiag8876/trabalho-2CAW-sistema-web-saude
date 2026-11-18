@@ -28,3 +28,10 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
 10. Desafio extra: unidade mais próxima por bairro e ranking.
 11. Acessibilidade, estados, "Sobre os dados", polimento, orçamento de peso.
 12. Carga final no Neon e README.
+
+## 2. Etapa 1 – estrutura e deploy mínimo (18/11/2026)
+**Pedido:** estrutura do projeto e deploy mínimo na Vercel para ter link de prévia.
+
+**O que foi feito / correções:**
+- Documentação atual da Vercel conferida: Express é detectado sem configuração, mas `express.static()` é ignorado; os estáticos precisam sair do build do Vite. Por isso o Express fica em `api/index.ts` e o `vercel.json` só tem duas regras de roteamento.
+- Build da Vercel simulado aqui com `vercel build` (sem login) e a função gerada foi executada e testada com sucesso antes de pedir o deploy.

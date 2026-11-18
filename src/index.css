@@ -1,0 +1,18 @@
+/* Tailwind v4 + tokens de cor provisórios (o design system completo vem na etapa 4). */
+@import 'tailwindcss';
+
+@theme {
+  --color-fundo: #f6fafb;
+  --color-texto: #0f2233;
+  --color-texto-sec: #46586a;
+  --color-marinho: #0b3c5d;
+  --color-azul: #1b6ca8;
+  --color-verde: #1e7f5c;
+  --color-urgencia: #b93a0e;
+}
+
+body {
+  background: var(--color-fundo);
+  color: var(--color-texto);
+  font-family: system-ui, sans-serif;
+}
