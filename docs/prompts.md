@@ -1,0 +1,30 @@
+# Registro de prompts e correções
+
+Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no caminho.
+
+## 1. Pedido inicial (18/11/2026)
+**Pedido (resumo):** construir do zero o sistema nº 5, Bússola SUS, recorte estado do RJ. Antes de tudo: mover o PDF para `docs/`, ler o enunciado, criar `CLAUDE.md`, testar cada fonte com curl (CNES, IBGE Localidades, IBGE SIDRA, ViaCEP/BrasilAPI), salvar amostras em `data/amostra/`, fazer a avaliação de viabilidade e apresentar o plano. Stack: React + Vite + TS + Tailwind + Motion + React Leaflet, Express em `/api`, PostgreSQL (local e Neon), tudo na Vercel. Design próprio com logotipo de bússola, mascote "Norte" e chatbot sem IA. 12 etapas, parando ao fim de cada uma.
+
+**O que aconteceu / correções:**
+- A rede da máquina bloqueava quase todos os domínios (403 no proxy). O usuário liberou manualmente a lista de domínios; os testes foram refeitos e todos responderam 200.
+- O arquivo `cnes_estabelecimentos.zip` usado primeiro era antigo (11/06/2025). O portal aponta para `cnes_estabelecimentos_csv.zip`, atualizado em 18/11/2026; passamos a usar esse.
+- O CSV tem bytes que não são UTF-8 válidos; a leitura precisa usar substituição de caracteres.
+- Descobertas que mudaram o plano: o CNES não tem tipo "maternidade" (é derivado do centro obstétrico), não tem lista de serviços (usamos os indicadores `ST_*`), e traz dados que podem identificar pessoas (razão social, CNPJ, e-mail, consultórios em nome de pessoa física), que a carga descarta.
+- A API do CNES às vezes derruba a conexão; o script usa `--retry`.
+- `DATABASE_URL` não estava no ambiente da sessão (pendente para a etapa 12).
+- Plano aprovado pelo usuário.
+
+## Plano aprovado (etapas)
+0. Organização inicial, `CLAUDE.md`, amostras.
+1. Estrutura do projeto e deploy mínimo na Vercel.
+2. Carga do CNES, IBGE e banco.
+3. Seed de dados de teste (`is_teste`).
+4. Identidade visual, design system, mascote e animações base.
+5. Busca por município/CEP e "usar minha localização".
+6. Questionário (`content/orientacao.json`).
+7. Resultado em lista e mapa, filtros, "como chegar".
+8. Chatbot do Norte.
+9. Vazios assistenciais.
+10. Desafio extra: unidade mais próxima por bairro e ranking.
+11. Acessibilidade, estados, "Sobre os dados", polimento, orçamento de peso.
+12. Carga final no Neon e README.

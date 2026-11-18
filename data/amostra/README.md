@@ -1,0 +1,19 @@
+# Amostras reais (plano B)
+
+Coletadas em **18/11/2026** com `curl` a partir da máquina de desenvolvimento. São respostas reais, sem edição, exceto onde indicado (remoção de campos pessoais).
+
+| Arquivo | URL | Nível | Observação |
+|---|---|---|---|
+| `ibge_municipios_rj.json` | `https://servicodados.ibge.gov.br/api/v1/localidades/estados/33/municipios` | A | 92 municípios |
+| `ibge_malha_metadados_rj_municipios.json` | `https://servicodados.ibge.gov.br/api/v3/malhas/estados/33/metadados?intrarregiao=municipio` | A | centroide e área de cada município |
+| `ibge_populacao_censo2022_rj.json` | `https://servicodados.ibge.gov.br/api/v3/agregados/4709/periodos/2022/variaveis/93?localidades=N6[N3[33]]` | A | população residente, Censo 2022 |
+| `ibge_populacao_estimada_rj.json` | `https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/-1/variaveis/9324?localidades=N6[N3[33]]` | A | estimativa mais recente (2026) |
+| `sidra_4709_rj.json` | `https://apisidra.ibge.gov.br/values/t/4709/n6/in%20n3%2033/v/93/p/2022` | A | mesmo dado do Censo, formato SIDRA |
+| `viacep_20040020.json` | `https://viacep.com.br/ws/20040020/json/` | A (não governamental) | sem coordenadas |
+| `viacep_inexistente.json` | `https://viacep.com.br/ws/00000000/json/` | A (não governamental) | CEP inexistente: status 200 com `{"erro":"true"}` |
+| `brasilapi_cep_20040020.json` | `https://brasilapi.com.br/api/cep/v2/20040020` | A (não governamental) | traz latitude e longitude |
+| `cnes_api_tipounidades.json` | `https://apidadosabertos.saude.gov.br/cnes/tipounidades` | A | tabela de tipos de unidade |
+| `cnes_api_estabelecimentos_rj.json` | `https://apidadosabertos.saude.gov.br/cnes/estabelecimentos?codigo_uf=33&status=1&limit=20&offset=0` | A | **removidos**: razão social, CNPJ e e-mail |
+| `cnes_estabelecimentos_rj_amostra.json` | `https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/CNES/cnes_estabelecimentos_csv.zip` (arquivo de 18/11/2026) | C | até 12 unidades ativas por tipo de interesse (108 no total), só colunas não pessoais |
+
+O arquivo bruto do CNES (57 MB) fica em `data/bruto/`, que está no `.gitignore`.
