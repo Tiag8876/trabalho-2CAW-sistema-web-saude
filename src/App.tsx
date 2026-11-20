@@ -1,42 +1,58 @@
-// Tela provisória (etapas 1 e 2): mostra que o front está no ar e consulta /api/saude
-// para provar que front e back estão juntos no mesmo deploy.
-import { useEffect, useState } from 'react';
+// Componente raiz: decide se mostra a abertura, monta a moldura (Layout) e escolhe a página pela URL.
+// A página do design system é carregada sob demanda (lazy) para não pesar na tela inicial.
+import { lazy, Suspense, useCallback, useState } from 'react';
+import { Route, Switch } from 'wouter';
+import { Layout } from './componentes/Layout';
+import { Abertura } from './componentes/Abertura';
+import { Carregando } from './componentes/Carregando';
+import { ProvedorFontes } from './dominio/fontes';
+import { prefereMenosMovimento } from './ganchos/useMenosMovimento';
+import { Inicio } from './paginas/Inicio';
+import { Sobre } from './paginas/Sobre';
+import { NaoEncontrada } from './paginas/NaoEncontrada';
 
-type Estado = 'carregando' | 'ok' | 'erro';
-type Saude = { banco: 'ok' | 'indisponivel' | 'nao_configurado' };
+const DesignSystem = lazy(() => import('./paginas/DesignSystem'));
+const CHAVE_ABERTURA = 'bussola-abertura-vista';
+
+// A abertura aparece uma vez por visita (sessionStorage) e nunca para quem pediu menos movimento.
+function deveMostrarAbertura(): boolean {
+  if (prefereMenosMovimento()) return false;
+  try {
+    return sessionStorage.getItem(CHAVE_ABERTURA) !== '1';
+  } catch {
+    return true;
+  }
+}
 
 export default function App() {
-  const [estado, setEstado] = useState<Estado>('carregando');
-  const [banco, setBanco] = useState<Saude['banco'] | null>(null);
-
-  useEffect(() => {
-    fetch('/api/saude')
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((d: Saude) => {
-        setBanco(d.banco);
-        setEstado('ok');
-      })
-      .catch(() => setEstado('erro'));
+  const [abertura, setAbertura] = useState(deveMostrarAbertura);
+  const terminarAbertura = useCallback(() => {
+    setAbertura(false);
+    try {
+      sessionStorage.setItem(CHAVE_ABERTURA, '1');
+    } catch {
+      /* sem armazenamento: tudo bem, só reaparece na próxima visita */
+    }
+  }, []);
+  const reverAbertura = useCallback(() => {
+    if (!prefereMenosMovimento()) setAbertura(true);
   }, []);
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <p className="bg-marinho px-4 py-2 text-center text-sm text-white">
-        Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde.
-      </p>
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
-        <h1 className="text-3xl font-bold text-marinho">Bússola SUS</h1>
-        <p className="mt-2 text-lg">Encontre a unidade de saúde certa no estado do Rio de Janeiro.</p>
-        <p className="mt-6 text-texto-sec" role="status">
-          {estado === 'carregando' && 'Verificando a API...'}
-          {estado === 'ok' && banco === 'ok' && 'API no ar e banco de dados conectado (etapa 2).'}
-          {estado === 'ok' && banco !== 'ok' && 'API no ar em modo offline: usando as amostras reais de 18/11/2026 (etapa 2).'}
-          {estado === 'erro' && 'Não foi possível falar com a API.'}
-        </p>
-      </main>
-      <footer className="border-t border-black/10 px-4 py-3 text-center text-sm">
-        Informativo. Não substitui atendimento de saúde. Emergência: <strong>SAMU 192</strong>.
-      </footer>
-    </div>
+    <ProvedorFontes>
+      {abertura && <Abertura aoTerminar={terminarAbertura} />}
+      <Layout>
+        <Switch>
+          <Route path="/" component={Inicio} />
+          <Route path="/sobre" component={Sobre} />
+          <Route path="/design">
+            <Suspense fallback={<Carregando texto="Carregando o design system..." />}>
+              <DesignSystem reverAbertura={reverAbertura} />
+            </Suspense>
+          </Route>
+          <Route component={NaoEncontrada} />
+        </Switch>
+      </Layout>
+    </ProvedorFontes>
   );
 }

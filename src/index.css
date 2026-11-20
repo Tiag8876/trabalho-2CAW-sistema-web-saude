@@ -1,18 +1,198 @@
-/* Tailwind v4 + tokens de cor provisórios (o design system completo vem na etapa 4). */
+/* Design system da Bússola SUS: tokens (cores, tipografia, espaços, raios) e animações base.
+   As cores são variáveis CSS que trocam quando o <html> recebe data-tema="escuro".
+   Contraste de cada par texto/fundo conferido (WCAG AA): ver a página /design. */
 @import 'tailwindcss';
+@import './estilos/fontes.css';
 
-@theme {
-  --color-fundo: #f6fafb;
-  --color-texto: #0f2233;
-  --color-texto-sec: #46586a;
-  --color-marinho: #0b3c5d;
-  --color-azul: #1b6ca8;
-  --color-verde: #1e7f5c;
-  --color-urgencia: #b93a0e;
+/* Variante "escuro:" do Tailwind, ligada ao atributo data-tema (o script em index.html escolhe o tema antes de pintar). */
+@custom-variant escuro (&:where([data-tema='escuro'], [data-tema='escuro'] *));
+
+:root {
+  color-scheme: light;
+  --c-fundo: #f6fafb;
+  --c-superficie: #ffffff;
+  --c-superficie-2: #eaf2f5;
+  --c-borda: #c9d8df;
+  --c-texto: #0f2233;
+  --c-texto-sec: #46586a;
+  --c-marinho: #0b3c5d;
+  --c-azul: #1b6ca8;
+  --c-azul-texto: #1b6ca8; /* azul usado como texto/link */
+  --c-sobre-azul: #ffffff; /* texto em cima do azul */
+  --c-sobre-escuro: #ffffff; /* texto em cima de marinho e urgência (fundos escuros nos dois temas) */
+  --c-verde: #1e7f5c;
+  --c-verde-texto: #186e4f; /* verde um pouco mais escuro para texto: AA também sobre o verde-claro */
+  --c-verde-claro: #e3f3ec;
+  --c-agulha: #f2a541;
+  --c-agulha-escura: #c97f1c;
+  --c-urgencia: #b93a0e;
+  --c-urgencia-fundo: #fbeae3;
+  --c-urgencia-texto: #8f2c0a;
+  --c-aviso-fundo: #fdf1dc;
+  --c-aviso-texto: #6b4708;
+  --c-foco: #1b6ca8;
+  --c-sombra: 11 60 93; /* marinho em RGB, para sombras com transparência */
+  --c-norte-traco: #0b3c5d; /* braços e sombra do mascote */
 }
 
-body {
-  background: var(--color-fundo);
-  color: var(--color-texto);
-  font-family: system-ui, sans-serif;
+[data-tema='escuro'] {
+  color-scheme: dark;
+  --c-fundo: #0b1a24;
+  --c-superficie: #132836;
+  --c-superficie-2: #1a3344;
+  --c-borda: #2e4a5c;
+  --c-texto: #e6f0f5;
+  --c-texto-sec: #a9bcc9;
+  --c-marinho: #0e3550;
+  --c-azul: #6fb8e8;
+  --c-azul-texto: #6fb8e8;
+  --c-sobre-azul: #0b1a24;
+  --c-sobre-escuro: #ffffff;
+  --c-verde: #5fd3a4;
+  --c-verde-texto: #5fd3a4;
+  --c-verde-claro: #143a2e;
+  --c-agulha: #f2a541;
+  --c-agulha-escura: #c97f1c;
+  --c-urgencia: #b93a0e;
+  --c-urgencia-fundo: #3a1a10;
+  --c-urgencia-texto: #ffb59b;
+  --c-aviso-fundo: #3a2a0f;
+  --c-aviso-texto: #f7d59b;
+  --c-foco: #6fb8e8;
+  --c-sombra: 0 0 0;
+  --c-norte-traco: #8fc4e8;
+}
+
+@theme inline {
+  --color-fundo: var(--c-fundo);
+  --color-superficie: var(--c-superficie);
+  --color-superficie-2: var(--c-superficie-2);
+  --color-borda: var(--c-borda);
+  --color-texto: var(--c-texto);
+  --color-texto-sec: var(--c-texto-sec);
+  --color-marinho: var(--c-marinho);
+  --color-azul: var(--c-azul);
+  --color-azul-texto: var(--c-azul-texto);
+  --color-sobre-azul: var(--c-sobre-azul);
+  --color-sobre-escuro: var(--c-sobre-escuro);
+  --color-verde: var(--c-verde);
+  --color-verde-texto: var(--c-verde-texto);
+  --color-verde-claro: var(--c-verde-claro);
+  --color-agulha: var(--c-agulha);
+  --color-agulha-escura: var(--c-agulha-escura);
+  --color-urgencia: var(--c-urgencia);
+  --color-urgencia-fundo: var(--c-urgencia-fundo);
+  --color-urgencia-texto: var(--c-urgencia-texto);
+  --color-aviso-fundo: var(--c-aviso-fundo);
+  --color-aviso-texto: var(--c-aviso-texto);
+  --color-foco: var(--c-foco);
+}
+
+@theme {
+  /* Tipografia: Sora nos títulos, Inter no texto. Escala 14/16/18/22/28/36 px. */
+  --font-titulo: 'Sora Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-texto: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --text-t1: 2.25rem;
+  --text-t1--line-height: 1.15;
+  --text-t2: 1.75rem;
+  --text-t2--line-height: 1.2;
+  --text-t3: 1.375rem;
+  --text-t3--line-height: 1.3;
+  /* Raios: 8 (campos), 14 (cartões), 999 (pílulas). Espaços: escala padrão do Tailwind, 1 unidade = 4 px
+     (usamos 1, 2, 3, 4, 6, 8, 12 = 4, 8, 12, 16, 24, 32, 48 px). */
+  --radius-campo: 8px;
+  --radius-cartao: 14px;
+  --radius-pilula: 999px;
+  --shadow-cartao: 0 1px 2px rgb(var(--c-sombra) / 0.08), 0 4px 16px rgb(var(--c-sombra) / 0.06);
+  --shadow-elevada: 0 8px 32px rgb(var(--c-sombra) / 0.16);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--c-fundo);
+    color: var(--c-texto);
+    font-family: var(--font-texto);
+    font-size: 1rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-titulo);
+    letter-spacing: -0.01em;
+  }
+  /* Foco visível em tudo que recebe teclado: anel de 3 px com folga. */
+  :focus-visible {
+    outline: 3px solid var(--c-foco);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  a {
+    color: var(--c-azul-texto);
+    text-underline-offset: 3px;
+  }
+}
+
+/* ---------- Animações base (CSS puro, sem biblioteca: leves e fáceis de desligar) ---------- */
+
+/* Mascote: respira, pisca, pensa, comemora, se preocupa e alerta. */
+@keyframes respirar { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025, 1.035); } }
+@keyframes piscar { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes girar { to { transform: rotate(360deg); } }
+@keyframes pular { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-8px); } 60% { transform: translateY(0); } 75% { transform: translateY(-3px); } }
+@keyframes balancar { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes cutucar { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+@keyframes cair-agulha { from { transform: rotate(0deg); } to { transform: rotate(28deg); } }
+
+.norte-corpo { transform-box: fill-box; transform-origin: 50% 100%; animation: respirar 4.2s ease-in-out infinite; }
+.norte-olhos { transform-box: fill-box; transform-origin: 50% 50%; animation: piscar 5.5s ease-in-out infinite; }
+.norte-agulha { transform-box: view-box; transform-origin: 60px 40px; }
+.norte--pensando .norte-agulha { animation: girar 2.4s linear infinite; }
+.norte--feliz .norte-pulo { animation: pular 0.9s ease-out 1; }
+.norte--preocupado .norte-agulha { animation: cair-agulha 0.6s ease-out forwards; }
+.norte--preocupado .norte-pulo { transform-box: fill-box; transform-origin: 50% 100%; animation: balancar 3.5s ease-in-out infinite; }
+.norte--alerta .norte-braco-aponta { animation: cutucar 0.9s ease-in-out infinite; }
+
+/* Loading: a agulha procura o norte (vai e volta, cada vez menos, e recomeça). */
+@keyframes procurar {
+  0% { transform: rotate(-130deg); }
+  25% { transform: rotate(70deg); }
+  45% { transform: rotate(-35deg); }
+  62% { transform: rotate(18deg); }
+  78% { transform: rotate(-6deg); }
+  90%, 100% { transform: rotate(0deg); }
+}
+.bussola-agulha { transform-box: view-box; transform-origin: 32px 32px; animation: procurar 2.6s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
+
+/* Abertura: o logotipo se desenha e a agulha gira até parar apontando para o conteúdo (para baixo). */
+@keyframes desenhar { to { stroke-dashoffset: 0; } }
+@keyframes surgir { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes agulha-abertura { from { transform: rotate(-200deg); } to { transform: rotate(var(--angulo-final, 180deg)); } }
+@keyframes subir-sumir { to { opacity: 0; transform: translateY(-24px); } }
+@keyframes aparecer { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.logo--animado .logo-anel { stroke-dasharray: 1; stroke-dashoffset: 1; animation: desenhar 0.8s ease-out forwards; }
+.logo--animado .logo-ponta { transform-box: view-box; transform-origin: 32px 32px; opacity: 0; animation: surgir 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.2) forwards; }
+.logo--animado .logo-agulha { animation: agulha-abertura 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.35s both; }
+.logo-agulha { transform-box: view-box; transform-origin: 32px 32px; transform: rotate(var(--angulo-final, 0deg)); }
+.abertura--saindo { animation: subir-sumir 0.35s ease-in forwards; }
+.aparecer { animation: aparecer 0.4s ease-out both; }
+
+/* Skeleton: brilho lento (2 s), nunca piscando. */
+@keyframes brilho { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, var(--c-superficie-2) 25%, var(--c-borda) 50%, var(--c-superficie-2) 75%);
+  background-size: 200% 100%;
+  animation: brilho 2s ease-in-out infinite;
+}
+
+/* Quem pediu menos movimento no sistema recebe tudo parado (versões estáticas). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
