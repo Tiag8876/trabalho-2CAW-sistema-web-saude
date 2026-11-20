@@ -73,11 +73,11 @@ Bussolinha redonda com rosto, agulha âmbar como topete, SVG com partes animáve
 - Regra de busca única em `shared/texto.ts` (`nomeBusca`): usar sempre essa, no back e no front.
 - Os testes que usam o banco local rodam um arquivo por vez (`vitest.config.ts`).
 
-## Onde está o design system (etapa 4, refeita a pedido do usuário)
-- Conceito: "carta náutica viva". Palco escuro da marca (classe `.palco`: degradê de oceano noturno) no cabeçalho, na abertura da tela inicial, no mapa e no rodapé; seções claras entre eles. Textura de grão (`.grao`), vidro (`.vidro`), aurora, estrelas, rosa dos ventos gigante, litoral com morros e ondas (`src/componentes/Cenario.tsx`). O usuário rejeitou a versão minimalista: o visual precisa ser rico, ilustrado e com movimento.
-- Sobre o palco, usar os tokens `text-texto-noite` / `text-texto-noite-sec` e `--c-norte-traco: #8fc4e8` (braços do Norte claros).
-- Tokens em `src/index.css` (variáveis `--c-*`, trocadas por `[data-tema='escuro']`); variante Tailwind `escuro:`. Nunca usar cor fixa em texto: usar os tokens (`text-texto`, `text-azul-texto`, `bg-superficie`...). `tests/design.test.ts` falha se um par de cor sair do AA.
-- Componentes em `src/componentes/` (Logo, Norte, Botao, Chip, Cartao, IconeCategoria, Carregando, Esqueleto, Estados, FaixaUrgencia, Avisos, Abertura, Layout). Categorias e formas dos pins em `src/dominio/categorias.ts`.
-- Animações base são CSS puro (`src/index.css`); Motion entra só nas etapas seguintes, carregado sob demanda.
-- Ilustrações próprias das portas do SUS em `src/componentes/Ilustracoes.tsx`; mapa do estado aceso em `src/componentes/MapaEstado.tsx` (lazy, dados de `/api/panorama`); números de `/api/resumo` com `Contador`; revelação ao rolar com `data-revelar` + `useRevelar`.
-- Vitrine em `/design` (lazy). Verificação visual: build + `vite preview` + Playwright com axe-core (não usar `networkidle` no modo dev do Vite).
+## Onde está o design system (v3, "guia de bolso ilustrado", escolhido pelo usuário)
+- O usuário rejeitou a v1 (minimalista e crua) e a v2 (palco escuro, aurora, vidro, texto em degradê: "cara de IA"). Quer leve e claro, mas rico em detalhe, com cara de feito à mão e animação com função.
+- Papel e tinta: fundo papel `#FBF8F2`, papel-2 `#F3EEE4`, tinta `#14283A`, rótulos em itálico coral `#B24A24`, âmbar `#E8A33D` só decorativo. Escuro: "papel à noite" (`#141A21`), sem neon. Tokens em `src/index.css`; `tests/design.test.ts` falha se um par sair do AA.
+- Tipografia: Fraunces Variable (títulos, eixos SOFT/opsz) e Plus Jakarta Sans (texto), via @fontsource.
+- Peças: `.impresso` (borda de tinta + sombra sólida deslocada), `.fita` (fita adesiva), `.rota-tracejada` (separador), `.sobretitulo` (itálico coral), filtro SVG `#mao` (traço levemente irregular, definido em `Layout.tsx`).
+- Proibido voltar a: fundo escuro como palco, aurora/blur, vidro, texto em degradê, brilho neon.
+- Tela inicial: mapa interativo do estado já na primeira tela, ao lado da busca (pedido do usuário); escolher município na busca destaca o município no mapa com um alfinete.
+- Componentes em `src/componentes/` (Logo e Norte em traço de tinta, Ilustracoes em traço, MapaEstado, BuscaMunicipio, FaixaUrgencia como carimbo, Layout). Vitrine em `/design`. Verificação visual: build + `vite preview` + Playwright com axe-core.

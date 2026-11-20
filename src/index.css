@@ -1,6 +1,6 @@
-/* Design system da Bússola SUS: tokens (cores, tipografia, espaços, raios, sombras, degradês) e animações.
-   Conceito: "carta náutica viva". A noite do oceano (azul profundo) é o palco; a rosa dos ventos, as linhas
-   de navegação e a agulha âmbar guiam o olhar. As cores são variáveis CSS que trocam com data-tema="escuro".
+/* Design system da Bússola SUS (v3): "guia de bolso ilustrado".
+   Papel e tinta: fundo claro e quente, tinta azul-escura, títulos em serifada editorial, traço levemente
+   irregular nas ilustrações (filtro SVG #mao, em Layout.tsx) e poucas cores por tela.
    O contraste de cada par texto/fundo é conferido por teste automático (tests/design.test.ts). */
 @import 'tailwindcss';
 @import './estilos/fontes.css';
@@ -10,65 +10,61 @@
 
 :root {
   color-scheme: light;
-  --c-fundo: #f3f7f9;
+  --c-fundo: #fbf8f2; /* papel */
   --c-superficie: #ffffff;
-  --c-superficie-2: #e8f0f4;
-  --c-borda: #cfdde4;
-  --c-texto: #0c1f2e;
-  --c-texto-sec: #43586b;
-  --c-marinho: #0b3c5d;
-  --c-azul: #1b6ca8;
-  --c-azul-texto: #1b6ca8; /* azul usado como texto/link */
-  --c-sobre-azul: #ffffff; /* texto em cima do azul */
-  --c-sobre-escuro: #ffffff; /* texto em cima de marinho, noite e urgência (fundos escuros nos dois temas) */
-  --c-verde: #1e7f5c;
-  --c-verde-texto: #186e4f; /* verde um pouco mais escuro para texto: AA também sobre o verde-claro */
-  --c-verde-claro: #e3f3ec;
-  --c-agulha: #f2a541;
-  --c-agulha-escura: #c97f1c;
-  --c-urgencia: #b93a0e;
-  --c-urgencia-fundo: #fbeae3;
-  --c-urgencia-texto: #8f2c0a;
-  --c-aviso-fundo: #fdf1dc;
+  --c-superficie-2: #f3eee4; /* papel mais escuro */
+  --c-borda: #e2d9c8;
+  --c-texto: #14283a; /* tinta */
+  --c-texto-sec: #4e5d6b;
+  --c-marinho: #14283a;
+  --c-azul: #1f5f99;
+  --c-azul-texto: #1f5f99;
+  --c-sobre-azul: #ffffff;
+  --c-sobre-escuro: #ffffff;
+  --c-verde: #2e7d5b;
+  --c-verde-texto: #266b4d;
+  --c-verde-claro: #e6f1ea;
+  --c-agulha: #e8a33d;
+  --c-agulha-escura: #b87a1c;
+  --c-coral: #b24a24; /* destaque em texto (rótulos em itálico) */
+  --c-urgencia: #b5361a;
+  --c-urgencia-fundo: #fbebe4;
+  --c-urgencia-texto: #9a2d14;
+  --c-aviso-fundo: #fbefd9;
   --c-aviso-texto: #6b4708;
-  --c-foco: #1b6ca8;
-  --c-sombra: 11 60 93; /* marinho em RGB, para sombras com transparência */
-  --c-norte-traco: #0b3c5d; /* braços e sombra do mascote */
-
-  /* Cenário (iguais nos dois temas: o "palco" escuro da marca). */
-  --c-noite: #04182a;
-  --c-noite-2: #072a45;
-  --c-oceano: #0e5a8a;
-  --c-turquesa: #14a098;
-  --c-menta: #5fd3a4;
-  --c-coral: #ff7a59;
-  --c-texto-noite: #e8f2f8; /* texto sobre a noite */
-  --c-texto-noite-sec: #a8c3d6; /* texto secundário sobre a noite */
+  --c-foco: #1f5f99;
+  --c-sombra: 20 40 58;
+  --c-norte-traco: #14283a;
+  --c-mapa-terra: #f3eee4;
+  --c-mapa-ativo: #f6dfb4;
 }
 
+/* Modo escuro: "papel à noite", sem neon. */
 [data-tema='escuro'] {
   color-scheme: dark;
-  --c-fundo: #071723;
-  --c-superficie: #0f2332;
-  --c-superficie-2: #163246;
-  --c-borda: #26445a;
-  --c-texto: #e6f0f5;
-  --c-texto-sec: #a9bcc9;
-  --c-marinho: #0e3550;
-  --c-azul: #6fb8e8;
-  --c-azul-texto: #6fb8e8;
-  --c-sobre-azul: #071723;
-  --c-sobre-escuro: #ffffff;
-  --c-verde: #5fd3a4;
-  --c-verde-texto: #5fd3a4;
-  --c-verde-claro: #12382c;
-  --c-urgencia-fundo: #3a1a10;
-  --c-urgencia-texto: #ffb59b;
-  --c-aviso-fundo: #3a2a0f;
-  --c-aviso-texto: #f7d59b;
-  --c-foco: #6fb8e8;
+  --c-fundo: #141a21;
+  --c-superficie: #1c242d;
+  --c-superficie-2: #232d38;
+  --c-borda: #36424f;
+  --c-texto: #ede7dc;
+  --c-texto-sec: #b6b0a6;
+  --c-marinho: #0e1620;
+  --c-azul: #8cbbe6;
+  --c-azul-texto: #8cbbe6;
+  --c-sobre-azul: #141a21;
+  --c-verde: #7fcca5;
+  --c-verde-texto: #7fcca5;
+  --c-verde-claro: #1d3329;
+  --c-coral: #f0a17e;
+  --c-urgencia-fundo: #3a1d14;
+  --c-urgencia-texto: #ffb39b;
+  --c-aviso-fundo: #3a2c14;
+  --c-aviso-texto: #f2d29c;
+  --c-foco: #8cbbe6;
   --c-sombra: 0 0 0;
-  --c-norte-traco: #8fc4e8;
+  --c-norte-traco: #ede7dc;
+  --c-mapa-terra: #232d38;
+  --c-mapa-ativo: #5a4524;
 }
 
 @theme inline {
@@ -94,19 +90,13 @@
   --color-aviso-fundo: var(--c-aviso-fundo);
   --color-aviso-texto: var(--c-aviso-texto);
   --color-foco: var(--c-foco);
-  --color-noite: var(--c-noite);
-  --color-noite-2: var(--c-noite-2);
-  --color-oceano: var(--c-oceano);
-  --color-turquesa: var(--c-turquesa);
-  --color-menta: var(--c-menta);
   --color-coral: var(--c-coral);
-  --color-texto-noite: var(--c-texto-noite);
-  --color-texto-noite-sec: var(--c-texto-noite-sec);
+  --color-mapa-terra: var(--c-mapa-terra);
 }
 
 @theme {
-  /* Tipografia: Bricolage Grotesque nos títulos (personalidade), Plus Jakarta Sans no texto (calorosa e legível). */
-  --font-titulo: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Tipografia: Fraunces (serifada editorial, macia) nos títulos; Plus Jakarta Sans no texto. */
+  --font-titulo: 'Fraunces Variable', Georgia, serif;
   --font-texto: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
   --text-t1: 2.25rem;
   --text-t1--line-height: 1.1;
@@ -121,7 +111,8 @@
   --radius-pilula: 999px;
   --shadow-cartao: 0 1px 2px rgb(var(--c-sombra) / 0.06), 0 6px 24px -6px rgb(var(--c-sombra) / 0.12);
   --shadow-elevada: 0 2px 4px rgb(var(--c-sombra) / 0.06), 0 24px 48px -12px rgb(var(--c-sombra) / 0.28);
-  --shadow-brilho: 0 0 0 1px rgb(255 255 255 / 0.08), 0 20px 60px -10px rgb(20 160 152 / 0.45);
+  /* Sombra "impressa": deslocada e sólida, como papel sobre papel. */
+  --shadow-impressa: 4px 4px 0 var(--c-texto);
 }
 
 @layer base {
@@ -141,7 +132,9 @@
   }
   h1, h2, h3 {
     font-family: var(--font-titulo);
+    font-weight: 500;
     letter-spacing: -0.02em;
+    font-variation-settings: 'SOFT' 60, 'opsz' 72;
     text-wrap: balance;
   }
   p {
@@ -153,78 +146,54 @@
     outline-offset: 2px;
     border-radius: 6px;
   }
-  .no-escuro :focus-visible,
-  .no-escuro:focus-visible {
-    outline-color: #8fd0ff;
-  }
   a {
     color: var(--c-azul-texto);
     text-underline-offset: 3px;
   }
   ::selection {
-    background: rgb(242 165 65 / 0.35);
+    background: rgb(232 163 61 / 0.35);
+  }
+  /* Papel: grão finíssimo (3%), só para o fundo não parecer chapado. */
+  body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E");
   }
 }
 
 @layer components {
-  /* Título enorme da tela inicial: cresce com a tela, de 40 a 76 px. */
+  /* Título grande da tela inicial: cresce com a tela, de 40 a 64 px. */
   .titulo-display {
     font-family: var(--font-titulo);
-    font-size: clamp(2.5rem, 7vw, 4.75rem);
-    line-height: 1.02;
-    letter-spacing: -0.035em;
-    font-weight: 800;
+    font-size: clamp(2.5rem, 6vw, 4rem);
+    line-height: 1.04;
+    letter-spacing: -0.025em;
+    font-weight: 500;
+    font-variation-settings: 'SOFT' 60, 'opsz' 96;
   }
-  /* Palavra em degradê âmbar → menta (a "agulha" que aponta o caminho). */
-  .texto-degrade {
-    background: linear-gradient(95deg, #f7b955 0%, #ffd79a 38%, #7fe3b9 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  /* Palco escuro da marca: degradê de oceano noturno. */
-  .palco {
-    background:
-      radial-gradient(120% 80% at 85% 0%, rgb(20 160 152 / 0.35) 0%, transparent 55%),
-      radial-gradient(90% 70% at 0% 100%, rgb(27 108 168 / 0.45) 0%, transparent 60%),
-      linear-gradient(170deg, #03131f 0%, #072a45 45%, #0b3c5d 80%, #0e4c6e 100%);
-    color: var(--c-texto-noite);
-  }
-  /* Vidro: painel translúcido sobre o palco. */
-  .vidro {
-    background: linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.05));
-    border: 1px solid rgb(255 255 255 / 0.16);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    backdrop-filter: blur(18px) saturate(140%);
-    box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.12);
-  }
-  /* Grão sutil para o degradê não parecer "plástico". */
-  .grao::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.07;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-  }
-  /* Rótulo pequeno acima dos títulos de seção. */
+  /* Rótulo em itálico coral acima dos títulos ("Guia de bolso da saúde pública"). */
   .sobretitulo {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--c-azul-texto);
+    font-family: var(--font-titulo);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 1.0625rem;
+    color: var(--c-coral);
   }
-  .sobretitulo::before {
-    content: '';
-    width: 1.5rem;
-    height: 2px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, var(--c-agulha), var(--c-turquesa));
+  /* Cartão "impresso": borda de tinta e sombra sólida deslocada. */
+  .impresso {
+    background: var(--c-superficie);
+    border: 1.5px solid var(--c-texto);
+    box-shadow: var(--shadow-impressa);
+  }
+  /* Pedaço de fita adesiva prendendo o mapa. */
+  .fita {
+    position: absolute;
+    width: 86px;
+    height: 24px;
+    background: rgb(232 163 61 / 0.35);
+    transform: rotate(-4deg);
+  }
+  /* Separador de seção: linha tracejada, como uma rota no mapa. */
+  .rota-tracejada {
+    border-top: 1.5px dashed var(--c-borda);
   }
 }
 
@@ -290,17 +259,8 @@
 .abertura--saindo { animation: subir-sumir 0.4s ease-in forwards; }
 .aparecer { animation: aparecer 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
-/* Cenário da tela inicial. */
-@keyframes aurora { 0%, 100% { transform: translate(0, 0) scale(1); } 33% { transform: translate(6%, -4%) scale(1.08); } 66% { transform: translate(-5%, 3%) scale(0.95); } }
-@keyframes rosa-girar { to { transform: rotate(360deg); } }
-@keyframes ondas { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@keyframes cintilar { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+/* Rota tracejada que se desenha (liga a busca ao mapa e os passos). */
 @keyframes desenhar-linha { to { stroke-dashoffset: 0; } }
-.aurora { animation: aurora 22s ease-in-out infinite; will-change: transform; }
-.rosa-girando { transform-origin: 50% 50%; animation: rosa-girar 120s linear infinite; }
-.ondas { animation: ondas 18s linear infinite; }
-.ondas--lentas { animation-duration: 30s; }
-.estrela { animation: cintilar 4s ease-in-out infinite; }
 [data-revelado] .linha-rota { stroke-dashoffset: 0; }
 .linha-rota { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.3s; }
 

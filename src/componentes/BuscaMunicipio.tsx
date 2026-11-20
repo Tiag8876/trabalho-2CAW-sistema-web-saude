@@ -73,12 +73,12 @@ export function BuscaMunicipio({ aoEscolher, rotuloBotao = 'Explorar' }: Props) 
 
   return (
     <form role="search" onSubmit={enviar} className="relative w-full">
-      <label htmlFor={`${id}-campo`} className="mb-2 block text-sm font-semibold text-texto-noite">
+      <label htmlFor={`${id}-campo`} className="mb-2 block text-sm font-semibold text-texto">
         Comece pelo seu município
       </label>
       {/* O anel de foco fica no contorno inteiro do campo (o input em si não tem contorno próprio). */}
-      <div className="vidro flex items-center gap-2 rounded-pilula p-1.5 pl-5 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[#8FD0FF]">
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#8FD0FF" strokeWidth="2.2" strokeLinecap="round">
+      <div className="impresso flex items-center gap-2 rounded-cartao p-1.5 pl-4 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-foco">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" className="shrink-0 text-texto-sec" strokeWidth="2.2" strokeLinecap="round">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
         </svg>
@@ -92,7 +92,7 @@ export function BuscaMunicipio({ aoEscolher, rotuloBotao = 'Explorar' }: Props) 
           aria-autocomplete="list"
           aria-activedescendant={mostrarLista ? `${id}-op-${ativo}` : undefined}
           autoComplete="off"
-          placeholder="Ex.: Niterói, Campos, Petrópolis"
+          placeholder="Seu município (ex.: Niterói)"
           value={texto}
           onFocus={() => {
             preparar();
@@ -104,11 +104,11 @@ export function BuscaMunicipio({ aoEscolher, rotuloBotao = 'Explorar' }: Props) 
             setAberta(true);
           }}
           onKeyDown={aoTeclar}
-          className="min-h-12 w-0 min-w-0 flex-1 bg-transparent text-lg text-white placeholder:text-texto-noite-sec focus:outline-none"
+          className="min-h-12 w-0 min-w-0 flex-1 bg-transparent text-lg text-texto placeholder:text-texto-sec focus:outline-none"
         />
         <button
           type="submit"
-          className="no-escuro inline-flex min-h-12 shrink-0 items-center gap-2 rounded-pilula bg-gradient-to-r from-[#F7B955] to-[#F2A541] px-5 font-bold text-[#04182A] shadow-[0_8px_24px_-8px_rgba(242,165,65,0.7)] transition-[scale,box-shadow] duration-150 hover:shadow-[0_10px_30px_-6px_rgba(242,165,65,0.9)] active:scale-[0.97]"
+          className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-campo bg-texto px-5 font-bold text-fundo transition-[scale] duration-150 active:scale-[0.97]"
         >
           {rotuloBotao}
           <span aria-hidden="true">→</span>
@@ -141,7 +141,7 @@ export function BuscaMunicipio({ aoEscolher, rotuloBotao = 'Explorar' }: Props) 
         {aberta && lista ? `${sugestoes.length} municípios sugeridos` : ''}
       </p>
       {erro && (
-        <p className="mt-2 text-sm text-[#FFB59B]" role="alert">
+        <p className="mt-2 text-sm text-urgencia-texto" role="alert">
           Não conseguimos carregar a lista de municípios agora. Tente de novo em instantes.
         </p>
       )}

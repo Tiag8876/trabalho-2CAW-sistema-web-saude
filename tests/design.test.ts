@@ -24,9 +24,9 @@ const PARES: [string, string, number][] = [
   ['urgencia-texto', 'urgencia-fundo', 4.5], ['urgencia-texto', 'superficie', 4.5], ['texto', 'urgencia-fundo', 4.5],
   ['sobre-escuro', 'urgencia', 4.5], ['aviso-texto', 'aviso-fundo', 4.5], ['sobre-escuro', 'marinho', 4.5],
   ['texto', 'aviso-fundo', 4.5], ['foco', 'fundo', 3], ['foco', 'superficie', 3],
-  // Palco escuro da marca (cabeçalho, tela inicial, mapa e rodapé): o ponto mais claro do degradê é o oceano.
-  ['texto-noite', 'noite', 4.5], ['texto-noite', 'oceano', 4.5], ['texto-noite-sec', 'noite', 4.5],
-  ['texto-noite-sec', 'noite-2', 4.5], ['sobre-escuro', 'oceano', 4.5],
+  // Papel e tinta (v3): rótulos em itálico coral, texto sobre o papel escuro e sobre a terra do mapa.
+  ['coral', 'fundo', 4.5], ['coral', 'superficie', 4.5], ['texto', 'mapa-terra', 4.5], ['texto-sec', 'mapa-terra', 4.5],
+  ['fundo', 'texto', 4.5], ['urgencia-texto', 'fundo', 4.5],
 ];
 
 describe('contraste das cores (WCAG AA)', () => {

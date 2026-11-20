@@ -107,7 +107,7 @@ describe('Layout (avisos obrigatórios em toda tela)', () => {
     renderizar();
     expect(screen.getAllByText('Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde.').length).toBeGreaterThan(0);
     expect(screen.getByRole('complementary', { name: 'Aviso de emergência' }).textContent?.replace(/\s+/g, ' ')).toContain('Informativo. Não substitui atendimento de saúde. Emergência: SAMU 192.');
-    expect(screen.getByRole('link', { name: 'SAMU 192' }).getAttribute('href')).toBe('tel:192');
+    for (const l of screen.getAllByRole('link', { name: 'SAMU 192' })) expect(l.getAttribute('href')).toBe('tel:192');
     expect((await screen.findAllByText(/Fonte: CNES/))[0].textContent).toContain('Fonte: CNES/Ministério da Saúde, atualizado em 18/11/2026; IBGE, atualizado em 18/11/2026.');
     expect(screen.queryByText(/modo offline/)).toBeNull();
   });

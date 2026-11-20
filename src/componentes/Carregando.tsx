@@ -25,7 +25,7 @@ export function Carregando({ texto = 'Procurando unidades perto de você...', co
           </g>
         </svg>
       )}
-      <p className={`font-medium ${sobreEscuro ? 'text-texto-noite-sec' : 'text-texto-sec'}`}>{texto}</p>
+      <p className={`font-medium text-texto-sec`}>{texto}</p>
     </div>
   );
 }

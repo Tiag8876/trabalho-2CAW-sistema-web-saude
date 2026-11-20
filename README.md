@@ -15,7 +15,7 @@ npm run build
 
 ## Identidade visual e design system
 
-Conceito "carta náutica viva": um palco noturno de oceano com aurora, estrelas, rosa dos ventos e o litoral do Rio desenhados em código; logotipo próprio (rosa dos ventos com agulha âmbar); ilustrações próprias de cada porta do SUS; mapa do estado com as 4.123 unidades reais acesas; mascote "Norte" com 6 estados (os olhos seguem o cursor); fontes Bricolage Grotesque e Plus Jakarta Sans servidas pelo próprio site. Contraste AA conferido por teste automático nos dois temas; tudo fica parado para quem pede "reduzir movimento". Lighthouse no celular (20/11/2026): desempenho 97, acessibilidade 100, boas práticas 100. A vitrine dos componentes está em `/design`.
+Conceito "guia de bolso ilustrado": papel claro e tinta azul-escura, títulos em serifada editorial (Fraunces), ilustrações próprias em traço levemente irregular, sombras "impressas", fita adesiva e carimbos. O mapa interativo do estado (malha do IBGE + as 4.123 unidades do CNES) aparece já na primeira tela, ao lado da busca. Logotipo próprio (rosa dos ventos com agulha âmbar) e mascote "Norte" com 6 estados. Contraste AA conferido por teste automático nos dois temas; tudo fica parado para quem pede "reduzir movimento". Lighthouse no celular: desempenho 97, acessibilidade 100, boas práticas 100. Vitrine dos componentes em `/design`.
 
 ## Banco e carga dos dados
 

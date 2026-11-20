@@ -1,9 +1,9 @@
-// Mapa do estado do RJ "aceso": o contorno dos 92 municípios (IBGE) em SVG e as 4 mil unidades (CNES) em canvas.
+// Mapa interativo do estado do RJ, em papel e tinta: o contorno dos 92 municípios (IBGE) em SVG e as 4 mil unidades (CNES) em canvas.
 // O canvas desenha milhares de pontos sem pesar; cada tipo de unidade tem cor E forma (círculo, losango...).
 // Os pontos surgem em sequência; quem pede menos movimento vê todos de uma vez.
 // Alternativa sem mapa: a lista de seleção e a tabela com os mesmos números (para teclado e leitor de tela).
 // Carregado sob demanda (lazy): só baixa os dados quando a pessoa chega nesta parte da página.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CATEGORIAS, type Categoria } from '../dominio/categorias';
 import { rotaApi } from '../dominio/teste';
 import { prefereMenosMovimento } from '../ganchos/useMenosMovimento';
@@ -30,14 +30,14 @@ type Panorama = {
   pontos: [number, number, number][];
 };
 
-// Cores mais vivas para o fundo escuro do mapa (as formas continuam as mesmas da legenda).
+// Cores de tinta para o mapa em papel (as formas continuam as mesmas da legenda).
 export const COR_NO_MAPA: Record<Categoria, string> = {
-  ubs: '#5FD3A4',
-  upa: '#FF8A65',
-  hospital: '#7CC4F2',
-  caps: '#B9A0EC',
-  maternidade: '#F59AC4',
-  policlinica: '#FFD27E',
+  ubs: '#2E7D5B',
+  upa: '#D9643A',
+  hospital: '#1F5F99',
+  caps: '#7A5BA8',
+  maternidade: '#B9487A',
+  policlinica: '#B07A1E',
 };
 
 const LARGURA = 1000;
@@ -98,6 +98,9 @@ export default function MapaEstado({ selecionadoId, aoSelecionar }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const jaAnimou = useRef(false);
+  const svgRef = useRef<SVGSVGElement>(null);
+  // Posição do alfinete do município escolhido (centro do contorno dele), para achá-lo mesmo se for pequeno.
+  const [alfinete, setAlfinete] = useState<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const controle = new AbortController();
@@ -134,13 +137,9 @@ export default function MapaEstado({ selecionadoId, aoSelecionar }: Props) {
         const cat = dados.categorias[ci];
         if (!filtro[cat]) continue;
         const [x, y] = projecao.xy(lon, lat);
-        ctx.globalAlpha = 0.16;
+        ctx.globalAlpha = 0.9;
         ctx.fillStyle = COR_NO_MAPA[cat];
-        ctx.beginPath();
-        ctx.arc(x * escala, y * escala, 5 * escala * 1.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 0.95;
-        desenharForma(ctx, CATEGORIAS[cat].forma, x * escala, y * escala, 2.2 * escala * 1.6);
+        desenharForma(ctx, CATEGORIAS[cat].forma, x * escala, y * escala, Math.max(1.6, 2.4 * escala));
       }
       ctx.globalAlpha = 1;
     };
@@ -190,19 +189,26 @@ export default function MapaEstado({ selecionadoId, aoSelecionar }: Props) {
     };
   }, [dados, projecao, ordem, filtro]);
 
+  useLayoutEffect(() => {
+    const el = selecionadoId == null ? null : svgRef.current?.querySelector<SVGPathElement>(`[data-municipio="${selecionadoId}"]`);
+    if (!el) return setAlfinete(null);
+    const b = el.getBBox();
+    setAlfinete({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+  }, [selecionadoId, caminhos]);
+
   if (erro || semContornos || (dados && !projecao)) {
     return (
-      <div className="flex flex-col items-center gap-3 py-16 text-center" role="alert">
-        <Norte estado="preocupado" tamanho={110} decorativo />
+      <div className="impresso flex flex-col items-center gap-3 rounded-campo px-4 py-12 text-center" role="alert">
+        <Norte estado="preocupado" tamanho={100} decorativo />
         <p className="text-lg font-semibold">Não conseguimos carregar o mapa agora.</p>
-        <p className="text-texto-noite-sec">Os outros números da página continuam valendo. Tente recarregar em instantes.</p>
+        <p className="text-texto-sec">A busca continua funcionando. Tente recarregar em instantes.</p>
       </div>
     );
   }
   if (!dados || !projecao) {
     return (
-      <div className="py-16 text-texto-noite-sec">
-        <Carregando texto="Acendendo as unidades no mapa..." />
+      <div className="impresso rounded-campo">
+        <Carregando texto="Desenhando o mapa do estado..." />
       </div>
     );
   }
@@ -213,10 +219,9 @@ export default function MapaEstado({ selecionadoId, aoSelecionar }: Props) {
   const totalEstado = dados.municipios.reduce((s, m) => s + m.unidades, 0);
   const popEstado = dados.municipios.reduce((s, m) => s + (m.populacao ?? 0), 0);
   const painel = municipio
-    ? { titulo: municipio.nome, sub: 'Município', total: municipio.unidades, pop: municipio.populacao, cats: municipio.por_categoria }
+    ? { titulo: municipio.nome, total: municipio.unidades, pop: municipio.populacao, cats: municipio.por_categoria }
     : {
         titulo: 'Estado do Rio de Janeiro',
-        sub: `${dados.municipios.length} municípios`,
         total: totalEstado,
         pop: popEstado,
         cats: dados.municipios.reduce<Partial<Record<Categoria, number>>>((acc, m) => {
@@ -224,127 +229,125 @@ export default function MapaEstado({ selecionadoId, aoSelecionar }: Props) {
           return acc;
         }, {}),
       };
-  const maior = Math.max(1, ...dados.categorias.map((c) => painel.cats[c] ?? 0));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
-      <div>
-        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Mostrar no mapa">
+    <div>
+      <div className="impresso relative rounded-campo p-3 sm:p-4">
+        <span className="fita -top-3 left-10" aria-hidden="true" />
+        {/* Cabeçalho do mapa: o lugar em destaque e os números dele. */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-dashed border-borda pb-2">
+          <p className="font-titulo text-xl">{painel.titulo}</p>
+          <p className="text-sm text-texto-sec">
+            <strong className="font-titulo text-lg text-texto">{formato.format(painel.total)}</strong> unidades
+            {painel.pop ? (
+              <>
+                {' · '}
+                <strong className="font-titulo text-lg text-texto">{formato1.format((painel.total / painel.pop) * 10000)}</strong> por 10 mil hab.
+              </>
+            ) : null}
+          </p>
+        </div>
+        {/* Só a escolha feita de propósito é anunciada (passar o mouse não enche o leitor de tela de falas). */}
+        <p className="sr-only" aria-live="polite">
+          {escolhido ? `${escolhido.nome}: ${formato.format(escolhido.unidades)} unidades.` : ''}
+        </p>
+        <div ref={caixa} className="relative mt-2" onMouseLeave={() => setSobre(null)}>
+          <svg ref={svgRef} viewBox={`0 0 ${LARGURA} ${projecao.altura.toFixed(0)}`} className="block h-auto w-full" aria-hidden="true">
+            <g filter="url(#mao)">
+              {caminhos.map((c) => {
+                const ativo = c.id === destaque;
+                return (
+                  <path
+                    key={c.id}
+                    d={c.d}
+                    data-municipio={c.id}
+                    onMouseEnter={() => setSobre(c.id)}
+                    onClick={() => aoSelecionar(c.id === selecionadoId ? null : c.id)}
+                    className="cursor-pointer transition-[fill] duration-200"
+                    fill={ativo ? 'var(--c-mapa-ativo)' : 'var(--c-mapa-terra)'}
+                    stroke="var(--c-texto)"
+                    strokeWidth={ativo ? 2 : 0.7}
+                  />
+                );
+              })}
+            </g>
+            {/* Rosa dos ventos e escala, como num mapa impresso. */}
+            <g transform={`translate(${LARGURA - 70} ${projecao.altura - 70})`} fill="none" stroke="var(--c-texto)" strokeWidth="2">
+              <circle r="32" fill="var(--c-superficie)" />
+              <path d="M0-28 6 0 0 28-6 0Z" fill="var(--c-superficie-2)" />
+              <path d="M0-28 6 0-6 0Z" fill="#E8A33D" />
+              <text y="-38" textAnchor="middle" fontFamily="var(--font-titulo)" fontSize="17" fill="var(--c-texto)" stroke="none">
+                N
+              </text>
+            </g>
+          </svg>
+          <canvas ref={canvas} className="pointer-events-none absolute left-0 top-0" />
+          {/* Alfinete do município escolhido numa camada acima dos pontos (o canvas fica por cima do mapa). */}
+          {escolhido && alfinete && (
+            <svg viewBox={`0 0 ${LARGURA} ${projecao.altura.toFixed(0)}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+              <g transform={`translate(${alfinete.x} ${alfinete.y}) scale(1.7)`}>
+                <g className="aparecer">
+                  <path d="M0 0 C-9 -14 -14 -20 -14 -28 a14 14 0 0 1 28 0 C14 -20 9 -14 0 0Z" fill="#E8A33D" stroke="var(--c-texto)" strokeWidth="2" />
+                  <circle cy="-28" r="5" fill="var(--c-superficie)" stroke="var(--c-texto)" strokeWidth="1.5" />
+                  <text x="18" y="-32" fontFamily="var(--font-titulo)" fontSize="20" fill="var(--c-texto)" stroke="var(--c-superficie)" strokeWidth="5" paintOrder="stroke">
+                    {escolhido.nome}
+                  </text>
+                </g>
+              </g>
+            </svg>
+          )}
+        </div>
+        {/* Legenda que também filtra: tocar liga e desliga o tipo no mapa. */}
+        <div className="mt-2 flex flex-wrap gap-1.5 border-t border-dashed border-borda pt-2" role="group" aria-label="Mostrar no mapa">
           {dados.categorias.map((c) => (
             <button
               key={c}
               type="button"
               aria-pressed={filtro[c]}
               onClick={() => setFiltro((f) => ({ ...f, [c]: !f[c] }))}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-pilula border px-3.5 text-sm font-semibold transition-[scale,background-color,opacity] duration-150 active:scale-[0.97] ${
-                filtro[c] ? 'border-white/25 bg-white/10 text-white' : 'border-white/10 bg-transparent text-texto-noite-sec opacity-60'
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-pilula px-2.5 text-sm font-semibold transition-[scale,opacity] duration-150 active:scale-[0.96] ${
+                filtro[c] ? 'text-texto' : 'text-texto-sec line-through opacity-70'
               }`}
             >
-              <IconeCategoria categoria={c} tamanho={18} />
+              <IconeCategoria categoria={c} tamanho={16} />
               {CATEGORIAS[c].nomeCurto}
-              <span aria-hidden="true">{filtro[c] ? '✓' : ''}</span>
+              <span className="tabular-nums text-texto-sec">{formato.format(painel.cats[c] ?? 0)}</span>
             </button>
           ))}
         </div>
-        <div ref={caixa} className="relative" onMouseLeave={() => setSobre(null)}>
-          <svg viewBox={`0 0 ${LARGURA} ${projecao.altura.toFixed(0)}`} className="block h-auto w-full" aria-hidden="true">
-            <defs>
-              <filter id="brilho-contorno" x="-5%" y="-5%" width="110%" height="110%">
-                <feGaussianBlur stdDeviation="6" />
-              </filter>
-            </defs>
-            <g filter="url(#brilho-contorno)" opacity="0.5">
-              {caminhos.map((c) => (
-                <path key={c.id} d={c.d} fill="#0E5A8A" />
-              ))}
-            </g>
-            {caminhos.map((c) => {
-              const ativo = c.id === destaque;
-              return (
-                <path
-                  key={c.id}
-                  d={c.d}
-                  onMouseEnter={() => setSobre(c.id)}
-                  onClick={() => aoSelecionar(c.id === selecionadoId ? null : c.id)}
-                  className="cursor-pointer transition-[fill,stroke] duration-200"
-                  fill={ativo ? 'rgba(242,165,65,0.22)' : 'rgba(10,52,82,0.85)'}
-                  stroke={ativo ? '#F2A541' : 'rgba(143,208,255,0.35)'}
-                  strokeWidth={ativo ? 2.5 : 0.8}
-                />
-              );
-            })}
-          </svg>
-          <canvas ref={canvas} className="pointer-events-none absolute left-0 top-0" />
-        </div>
       </div>
 
-      <aside className="vidro rounded-painel p-5" aria-label="Números do lugar escolhido">
-        {/* Só a escolha feita de propósito é anunciada (passar o mouse não enche o leitor de tela de falas). */}
-        <p className="sr-only" aria-live="polite">
-          {escolhido ? `${escolhido.nome}: ${formato.format(escolhido.unidades)} unidades.` : ''}
-        </p>
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-texto-noite-sec">{painel.sub}</p>
-        <h3 className="mt-1 font-titulo text-t2 font-extrabold text-white">{painel.titulo}</h3>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div className="rounded-cartao bg-white/5 p-3">
-            <p className="font-titulo text-3xl font-extrabold text-white tabular-nums">{formato.format(painel.total)}</p>
-            <p className="text-sm text-texto-noite-sec">unidades no mapa</p>
-          </div>
-          <div className="rounded-cartao bg-white/5 p-3">
-            <p className="font-titulo text-3xl font-extrabold text-white tabular-nums">
-              {painel.pop ? formato1.format((painel.total / painel.pop) * 10000) : '—'}
-            </p>
-            <p className="text-sm text-texto-noite-sec">por 10 mil habitantes</p>
-          </div>
+      <div className="mt-3">
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="escolha-municipio-mapa">
+            Ver no mapa
+          </label>
+          <select
+            id="escolha-municipio-mapa"
+            value={selecionadoId ?? ''}
+            onChange={(e) => aoSelecionar(e.target.value ? Number(e.target.value) : null)}
+            className="mt-1 min-h-11 w-full rounded-campo border-[1.5px] border-borda bg-superficie px-3"
+          >
+            <option value="">Estado inteiro</option>
+            {dados.municipios.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+              </option>
+            ))}
+          </select>
         </div>
-        <ul className="mt-5 space-y-2.5">
-          {dados.categorias.map((c) => {
-            const n = painel.cats[c] ?? 0;
-            return (
-              <li key={c} className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 text-sm">
-                <IconeCategoria categoria={c} tamanho={18} />
-                <span>
-                  <span className="block text-texto-noite">{CATEGORIAS[c].nomeCurto}</span>
-                  <span className="mt-1 block h-1.5 overflow-hidden rounded-pilula bg-white/10" aria-hidden="true">
-                    <span className="block h-full rounded-pilula transition-[width] duration-500" style={{ width: `${(n / maior) * 100}%`, background: COR_NO_MAPA[c] }} />
-                  </span>
-                </span>
-                <span className="font-bold tabular-nums text-white">{formato.format(n)}</span>
-              </li>
-            );
-          })}
-        </ul>
-        {painel.pop != null && painel.pop > 0 && (
-          <p className="mt-4 text-sm text-texto-noite-sec">População (Censo 2022): {formato.format(painel.pop)} pessoas.</p>
-        )}
-        <label className="mt-5 block text-sm font-semibold text-texto-noite" htmlFor="escolha-municipio-mapa">
-          Escolher município
-        </label>
-        <select
-          id="escolha-municipio-mapa"
-          value={selecionadoId ?? ''}
-          onChange={(e) => aoSelecionar(e.target.value ? Number(e.target.value) : null)}
-          className="no-escuro mt-1.5 min-h-11 w-full rounded-campo border border-white/20 bg-[#06233A] px-3 text-white"
-        >
-          <option value="">Estado inteiro</option>
-          {dados.municipios.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.nome}
-            </option>
-          ))}
-        </select>
-        <p className="mt-4 text-xs text-texto-noite-sec">
+        <p className="mt-2 text-xs text-texto-sec">
           Fonte: {dados.fonte.nome}, atualizado em {formatarData(dados.fonte.atualizado_em)}
-          {dados.modo === 'offline' ? ' (modo offline)' : ''}. Unidades ativas dos tipos mostrados, com e sem atendimento SUS.
+          {dados.modo === 'offline' ? ' (modo offline)' : ''}.
         </p>
-      </aside>
+      </div>
 
-      <details className="no-escuro rounded-cartao border border-white/15 bg-white/5 p-4 lg:col-span-2">
-        <summary className="cursor-pointer font-semibold text-white">Ver os números em tabela (alternativa ao mapa)</summary>
-        <div className="mt-3 max-h-96 overflow-auto" tabIndex={0} role="region" aria-label="Tabela de unidades por município">
+      <details className="mt-3 min-w-0 overflow-hidden rounded-campo border border-borda bg-superficie p-3">
+        <summary className="cursor-pointer text-sm font-semibold">Ver os números em tabela (alternativa ao mapa)</summary>
+        <div className="mt-3 max-h-80 overflow-auto" tabIndex={0} role="region" aria-label="Tabela de unidades por município">
           <table className="w-full min-w-[560px] text-left text-sm">
             <caption className="sr-only">Unidades de saúde por município do estado do Rio de Janeiro</caption>
-            <thead className="sticky top-0 bg-[#072A45] text-texto-noite">
+            <thead className="sticky top-0 bg-superficie-2">
               <tr>
                 <th className="px-2 py-2">Município</th>
                 <th className="px-2 py-2 text-right">Unidades</th>
@@ -358,7 +361,7 @@ export default function MapaEstado({ selecionadoId, aoSelecionar }: Props) {
             </thead>
             <tbody>
               {dados.municipios.map((m) => (
-                <tr key={m.id} className="border-t border-white/10 text-texto-noite">
+                <tr key={m.id} className="border-t border-borda">
                   <th scope="row" className="px-2 py-1.5 font-medium">
                     {m.nome}
                   </th>
