@@ -96,7 +96,7 @@ function formatarCep(cep: string | null): string | null {
 }
 // Os textos do CNES vêm sem acento e em maiúsculas: aqui viram frases claras (todos os valores existentes no RJ).
 const TURNOS: [RegExp, string][] = [
-  [/24 HORAS/, 'Aberto 24 horas, inclusive sábados, domingos e feriados'],
+  [/24 HORAS/, 'Aberto 24 horas, todos os dias'],
   [/MANHA, TARDE E NOITE/, 'Manhã, tarde e noite'],
   [/MANHA E A TARDE/, 'Manhã e tarde'],
   [/SOMENTE PELA MANHA/, 'Só de manhã'],
@@ -280,10 +280,6 @@ function PinDestaque({ ficha }: { ficha: Ficha | null }) {
   return null;
 }
 
-function Selo({ children }: { children: React.ReactNode }) {
-  return <li className="rounded-pilula border border-borda bg-superficie-2 px-2.5 py-0.5 text-xs font-semibold">{children}</li>;
-}
-
 function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha | null; carregando: boolean; aoFechar: () => void; distancia: string | null }) {
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -297,92 +293,70 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
   const turno = turnoLegivel(ficha.turno);
   const rota = ficha.lat && ficha.lon ? `https://www.google.com/maps/dir/?api=1&destination=${ficha.lat},${ficha.lon}` : null;
   const servicos = [
-    ficha.natureza_publica ? 'Unidade pública' : 'Conveniada: atende pelo SUS',
-    ficha.st_ambulatorial && 'Consultas (ambulatório)',
+    ficha.natureza_publica ? 'Unidade pública' : 'Conveniada ao SUS',
+    ficha.st_ambulatorial && 'Consultas',
     ficha.st_hospitalar && 'Internação',
     ficha.st_centro_cirurgico && 'Centro cirúrgico',
-    ficha.st_centro_obstetrico && 'Centro obstétrico (parto)',
-    ficha.st_neonatal && 'UTI/cuidado neonatal',
+    ficha.st_centro_obstetrico && 'Parto',
+    ficha.st_neonatal && 'Neonatal',
   ].filter(Boolean) as string[];
+  // Ficha compacta: tudo cabe no cartão sem rolar (celular e computador). Cada informação numa linha curta.
+  const Linha = ({ rotulo, children }: { rotulo: string; children: React.ReactNode }) => (
+    <div className="grid grid-cols-[4.6rem_1fr] gap-2">
+      <dt className="pt-px text-[10.5px] font-bold uppercase tracking-[0.08em] text-texto-sec">{rotulo}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
   return (
     <article aria-labelledby="ficha-titulo" className="aparecer">
-      <div className="flex items-start justify-between gap-3">
-        <p className="flex items-center gap-2 text-sm font-semibold text-texto-sec">
-          <IconeCategoria categoria={ficha.categoria} tamanho={18} />
-          {c.nome}
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-texto-sec">
+          <IconeCategoria categoria={ficha.categoria} tamanho={15} />
+          <span className="truncate">{TIPOS[ficha.tipo] ?? c.nome}</span>
         </p>
         <button
           type="button"
           onClick={aoFechar}
-          className="-mr-1 -mt-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-pilula text-xl text-texto-sec hover:bg-superficie-2"
+          className="-my-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-pilula text-lg text-texto-sec hover:bg-superficie-2"
           aria-label="Fechar a ficha da unidade"
         >
           ×
         </button>
       </div>
-      <h3 id="ficha-titulo" ref={titulo} tabIndex={-1} className="mt-0.5 font-titulo text-xl leading-tight outline-none sm:mt-1 sm:text-2xl">
+      <h3 id="ficha-titulo" ref={titulo} tabIndex={-1} className="font-titulo text-[17px] leading-snug outline-none">
         {ficha.nome}
       </h3>
-      {distancia && <p className="mt-1 text-sm font-semibold text-azul-texto">{distancia}</p>}
-      <p className="mt-1 hidden text-sm text-texto-sec sm:block">Tipo no CNES: {TIPOS[ficha.tipo] ?? legivel(ficha.tipo)}</p>
-      <dl className="mt-2.5 space-y-1.5 border-t border-dashed border-borda pt-2.5 text-sm sm:mt-4 sm:space-y-2.5 sm:pt-4 sm:text-[15px]">
-        <div>
-          <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-texto-sec sm:text-xs">Endereço</dt>
-          <dd>
-            {endereco || 'Endereço não informado ao CNES'}
-            {ficha.bairro ? ` · ${legivel(ficha.bairro)}` : ''}
-            <br />
-            {ficha.municipio} – RJ{cep ? ` · CEP ${cep}` : ''}
-          </dd>
-        </div>
-        {turno && (
-          <div>
-            <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-texto-sec sm:text-xs">Funcionamento</dt>
-            <dd>{turno}</dd>
-          </div>
-        )}
+      {distancia && <p className="text-xs font-semibold text-azul-texto">{distancia}</p>}
+      <dl className="mt-2 space-y-1 border-t border-dashed border-borda pt-2 text-[13px] leading-snug">
+        <Linha rotulo="Endereço">
+          {endereco || 'Não informado ao CNES'}
+          {ficha.bairro ? `, ${legivel(ficha.bairro)}` : ''} · {ficha.municipio}
+          {cep ? ` · CEP ${cep}` : ''}
+        </Linha>
+        {turno && <Linha rotulo="Horário">{turno}</Linha>}
         {ficha.telefone && (
-          <div>
-            <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-texto-sec sm:text-xs">Telefone</dt>
-            <dd>
-              <a href={`tel:${ficha.telefone.replace(/[^\d+]/g, '')}`} className="font-semibold">
-                {ficha.telefone}
-              </a>
-            </dd>
-          </div>
+          <Linha rotulo="Telefone">
+            <a href={`tel:${ficha.telefone.replace(/[^\d+]/g, '')}`} className="font-semibold">
+              {ficha.telefone}
+            </a>
+          </Linha>
         )}
+        {servicos.length > 0 && <Linha rotulo="Serviços">{servicos.join(' · ')}</Linha>}
       </dl>
-      {servicos.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-1.5 sm:mt-4" aria-label="Serviços registrados no CNES">
-          {servicos.map((s) => (
-            <Selo key={s}>{s}</Selo>
-          ))}
-        </ul>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2 sm:mt-5">
+      <div className="mt-2.5 flex items-center gap-3">
         {rota && (
           <a
             href={rota}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 rounded-campo bg-texto px-4 font-bold text-fundo no-underline transition-[scale] duration-150 active:scale-[0.97]"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-campo bg-texto px-3.5 text-sm font-bold text-fundo no-underline transition-[scale] duration-150 active:scale-[0.97]"
           >
             Como chegar <span aria-hidden="true">↗</span>
             <span className="sr-only">(abre o Google Maps em outra aba)</span>
           </a>
         )}
-        {ficha.lat && ficha.lon && (
-          <a
-            href={`geo:${ficha.lat},${ficha.lon}?q=${ficha.lat},${ficha.lon}(${encodeURIComponent(ficha.nome)})`}
-            className="inline-flex min-h-11 items-center rounded-campo border-[1.5px] border-texto px-4 font-semibold text-texto no-underline"
-          >
-            Abrir no app de mapas
-          </a>
-        )}
+        <p className="text-[11px] leading-tight text-texto-sec">CNES {ficha.cnes}. Confirme o horário antes de ir.</p>
       </div>
-      <p className="mt-3 text-xs text-texto-sec sm:mt-4">
-        CNES {ficha.cnes}. Confirme o horário antes de ir: os dados são os informados pela própria unidade ao Ministério da Saúde.
-      </p>
     </article>
   );
 }
@@ -598,7 +572,7 @@ export default function MapaUnidades({ alvo }: Props) {
             </div>
           )}
           {/* Botões do mapa: localização e tela cheia. */}
-          <div className="absolute right-2 top-2 z-[650] flex flex-col items-end gap-2">
+          <div className="absolute right-2 top-2 z-[650] flex flex-col items-end gap-2 sm:flex-row-reverse">
             <button type="button" onClick={() => setCheia((c) => !c)} className={botaoMapa} aria-pressed={cheia}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                 {cheia ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
@@ -643,7 +617,7 @@ export default function MapaUnidades({ alvo }: Props) {
           {sobreMapa && listaPerto}
           {/* Ficha da unidade: painel sobre o mapa (no celular, ocupa a parte de baixo). */}
           {(ficha || carregandoFicha) && (
-            <div className="absolute inset-x-2 bottom-2 z-[700] max-h-[62%] overflow-auto rounded-cartao border-[1.5px] border-texto bg-superficie p-3 shadow-[3px_3px_0_var(--c-texto)] sm:inset-x-auto sm:bottom-3 sm:right-3 sm:top-[108px] sm:max-h-none sm:w-[340px] sm:p-4">
+            <div className="absolute inset-x-2 bottom-2 z-[700] rounded-cartao border-[1.5px] border-texto bg-superficie p-3 shadow-[3px_3px_0_var(--c-texto)] sm:inset-x-auto sm:bottom-auto sm:right-3 sm:top-[60px] sm:w-[320px]">
               <FichaUnidade ficha={ficha} carregando={carregandoFicha} aoFechar={() => setEscolhida(null)} distancia={distanciaFicha} />
             </div>
           )}

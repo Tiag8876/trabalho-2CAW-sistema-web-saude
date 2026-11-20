@@ -125,3 +125,8 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
 **O que foi feito:** a primeira seção passou a ter exatamente a altura que sobra na tela (`useAlturaDaTela`), o mapa se ajusta a essa altura, a lista "Mais perto" virou um painel sobre o mapa no computador e o título também respeita a altura da tela. Filtros: "Todas" + um tipo por vez. Conferido em 1920×944, 1440×900, 1366×768, 1280×720 e 1024×768 (cabe em todos, inclusive com a lista "Mais perto" aberta) e a rodinha do mouse testada no navegador (dá zoom e a página não rola).
 
 **Correções no caminho:** na primeira tentativa a lista "Mais perto" espremia o mapa para 194 px e a coluna da busca passava do limite em janelas de 720 px de altura.
+
+## 12. Ficha da unidade compacta, sem rolagem (20/11/2026)
+**Pedido:** "Estou achando os cards com fontes muito grandes. Não tem necessidade de scroll. Dá pra encaixar tudo num card. Veja isso tanto no mobile quanto no PC."
+
+**O que foi feito:** a ficha foi refeita em linhas curtas (rótulo à esquerda, valor à direita), letra de 13 px, título de 17 px, serviços numa linha só e um botão "Como chegar". Os botões do mapa ficaram lado a lado no computador para a ficha começar mais acima. Medido no navegador com as 8 unidades mais próximas em 4 telas (1920×944, 1366×768, iPhone 13 e iPhone SE): nenhuma ficha tem rolagem interna nem sai do mapa. **Correção no caminho:** em 1366×768 a ficha ainda passava 29 px da borda do mapa.
