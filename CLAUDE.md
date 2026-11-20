@@ -38,7 +38,7 @@ Antigravity/AI Studio → Claude Code na web. SQLite → PostgreSQL (Neon). Scri
 - Rodapé fixo: "Informativo. Não substitui atendimento de saúde. Emergência: SAMU 192."
 - Selo: "Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde."
 - Estados de carregando, vazio e erro.
-- Se houver linhas `is_teste`: aviso "Dados de teste, não são reais".
+- Se houver linhas `is_teste`: aviso "Dados de teste, não são reais". A API só devolve teste com `?teste=1` e então responde `contem_dados_teste: true`; o front mostra o aviso sempre que esse campo vier verdadeiro.
 
 ## Identidade visual
 - Logotipo próprio em SVG: rosa dos ventos de 8 pontas com agulha âmbar. Proibido usar/imitar marca do SUS, Ministério da Saúde, gov.br, Zé Gotinha ou cruz vermelha sobre branco.
@@ -69,4 +69,6 @@ Bussolinha redonda com rosto, agulha âmbar como topete, SVG com partes animáve
 ## Notas da máquina de desenvolvimento
 - O `fetch` do Node só passa pelo proxy desta máquina com `NODE_USE_ENV_PROXY=1` (já está nos scripts `carga:*`).
 - Postgres local: `service postgresql start`; banco `bussola`, usuário/senha `postgres`/`postgres`; `.env` com `DATABASE_URL` local.
-- Ordem da carga: `npm run db:migrar` → `npm run carga:ibge` → `npm run carga:cnes -- --baixar`.
+- Ordem da carga: `npm run db:migrar` → `npm run carga:ibge` → `npm run carga:cnes -- --baixar`. Dados de teste: `npm run seed:teste` / `npm run seed:limpar`.
+- Regra de busca única em `shared/texto.ts` (`nomeBusca`): usar sempre essa, no back e no front.
+- Os testes que usam o banco local rodam um arquivo por vez (`vitest.config.ts`).

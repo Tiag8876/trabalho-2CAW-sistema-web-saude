@@ -6,7 +6,9 @@ import request from 'supertest';
 import { app } from '../server/app.js';
 import { fecharPool } from '../server/db.js';
 
-const urlLocal = existsSync('.env') ? readFileSync('.env', 'utf8').match(/^DATABASE_URL=(.+)$/m)?.[1] : undefined;
+// Só usa banco de LOCALHOST: estes testes apagam e recriam dados, e nunca devem rodar contra o Neon.
+const urlEnv = existsSync('.env') ? readFileSync('.env', 'utf8').match(/^DATABASE_URL=(.+)$/m)?.[1] : undefined;
+const urlLocal = urlEnv && /@(localhost|127\.0\.0\.1)[:/]/.test(urlEnv) ? urlEnv : undefined;
 
 describe('API sem banco (plano B)', () => {
   beforeAll(() => {

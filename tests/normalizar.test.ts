@@ -1,7 +1,6 @@
 // Testes das regras de limpeza e classificação usadas na carga do CNES.
 import { describe, it, expect } from 'vitest';
 import {
-  nomeBusca,
   nomeProprio,
   categoriaDoTipo,
   ehMaternidade,
@@ -11,17 +10,6 @@ import {
   naturezaPublica,
   textoOuNulo,
 } from '../scripts/lib/normalizar.js';
-
-describe('nomeBusca', () => {
-  it('tira acento, pontuação e põe em minúsculas', () => {
-    expect(nomeBusca('São Gonçalo')).toBe('sao goncalo');
-    expect(nomeBusca('  Nova   Iguaçu ')).toBe('nova iguacu');
-    expect(nomeBusca('CMS JOÃO-BARROS')).toBe('cms joao barros');
-  });
-  it('remove o caractere de substituição de bytes inválidos', () => {
-    expect(nomeBusca('POSTO�CENTRAL')).toBe('postocentral');
-  });
-});
 
 describe('nomeProprio', () => {
   it('capitaliza e mantém preposições e siglas', () => {

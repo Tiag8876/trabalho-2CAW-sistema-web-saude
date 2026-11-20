@@ -14,7 +14,9 @@
     "typecheck": "tsc -b",
     "db:migrar": "tsx scripts/migrar.ts",
     "carga:ibge": "NODE_USE_ENV_PROXY=1 tsx scripts/carga-ibge.ts",
-    "carga:cnes": "NODE_USE_ENV_PROXY=1 tsx scripts/carga-cnes.ts"
+    "carga:cnes": "NODE_USE_ENV_PROXY=1 tsx scripts/carga-cnes.ts",
+    "seed:teste": "tsx scripts/seed-teste.ts",
+    "seed:limpar": "tsx scripts/seed-limpar.ts"
   },
   "dependencies": {
     "express": "^5.3.0",

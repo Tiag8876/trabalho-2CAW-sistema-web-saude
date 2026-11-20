@@ -44,3 +44,13 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
 - O `fetch` do Node não usava o proxy da máquina ("fetch failed"); resolvido com `NODE_USE_ENV_PROXY=1` nos scripts de carga.
 - A caixa de coordenadas válidas do RJ foi ajustada; 3 unidades ficaram "sem localização no mapa" porque o CNES traz coordenadas no mar (latitude de −23,8 a −24,0). Elas continuam na lista.
 - Resultado: 92 municípios (16.055.174 habitantes no Censo 2022) e 4.126 unidades (2.250 UBS, 1.023 policlínicas, 470 hospitais, 209 CAPS, 174 UPA/pronto-socorro, 164 maternidades pela regra derivada).
+
+## 4. Retomada e etapa 3 – dados de teste (20/11/2026)
+**Pedido:** "Pode voltar ao trabalho. Seja excelente e sempre, quando acabar uma tarefa, revise o que você fez para verificar se está excelente mesmo."
+
+**O que aconteceu / correções:**
+- O link de produção continuava em 404. O status do commit no GitHub mostrou que a Vercel publicou o branch com sucesso, mas como **prévia**: a produção ainda está no `main`, e a troca de branch só vale a partir do próximo push.
+- Revisão da etapa 2 achou 3 problemas, corrigidos no commit `fix:`: regra de busca duplicada (a cópia da API não tirava o caractere de byte inválido), data errada na carga offline do IBGE (gravava a data do dia, não a da amostra) e espera de 8 s pelo banco antes do plano B (agora 4 s). Também a consulta da data do IBGE passou a filtrar `is_teste`.
+- Nova tabela `contagens_carga` para guardar o histórico pedido no Bloco Comum (a carga real do CNES grava uma contagem por município e categoria).
+- Na primeira versão do seed, o município "Lotado" ficava sem bairros e 46 das 66 unidades saíam sem bairro; a ordem de distribuição foi corrigida (agora 11, de propósito).
+- O plano falava em 50 unidades e 30 bairros; o resultado final é 66 unidades (para caber o caso "valor muito alto" sem esvaziar os outros municípios) e 28 bairros.
