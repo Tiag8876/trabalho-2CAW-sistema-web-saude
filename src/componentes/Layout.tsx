@@ -69,7 +69,7 @@ export function LinhaFonte() {
 function Rodape() {
   return (
     <footer className="rota-tracejada mt-8 bg-superficie-2" aria-labelledby="titulo-rodape">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-24 pt-12 sm:grid-cols-[1.4fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 pb-24 pt-12 sm:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-3">
             <Logo tamanho={40} />
@@ -121,7 +121,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <p className="border-b border-dashed border-borda bg-superficie-2 px-3 py-1 text-center text-xs text-texto-sec">
           Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde.
         </p>
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-1.5 sm:py-2.5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-1.5 sm:py-2.5">
           <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-campo text-texto no-underline">
             <Logo tamanho={34} />
             <span className="font-titulo text-xl">Bússola SUS</span>{' '}
@@ -146,7 +146,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </header>
       <main id="conteudo" tabIndex={-1} className="w-full flex-1 outline-none">
         {(f.modo === 'offline' || f.contemTeste) && (
-          <div className="mx-auto max-w-6xl space-y-2 px-4 pt-4">
+          <div className="mx-auto max-w-7xl space-y-2 px-4 pt-4">
             {f.modo === 'offline' && <AvisoOffline data={f.cnes} />}
             {f.contemTeste && <AvisoTeste />}
           </div>
@@ -155,8 +155,8 @@ export function Layout({ children }: { children: ReactNode }) {
       </main>
       <Rodape />
       {/* Faixa fixa obrigatória: aviso e SAMU 192 sempre à vista. */}
-      <aside aria-label="Aviso de emergência" className="fixed inset-x-0 bottom-0 z-40 border-t border-borda bg-fundo/95 backdrop-blur">
-        <p className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-2 px-3 py-1.5 text-center text-xs text-texto-sec sm:text-sm">
+      <aside aria-label="Aviso de emergência" data-faixa-fixa className="fixed inset-x-0 bottom-0 z-40 border-t border-borda bg-fundo/95 backdrop-blur">
+        <p className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-2 px-3 py-1.5 text-center text-xs text-texto-sec sm:text-sm">
           <span>Informativo. Não substitui atendimento de saúde.</span>{' '}
           <span>
             Emergência:{' '}
@@ -173,5 +173,5 @@ export function Layout({ children }: { children: ReactNode }) {
 
 /** Contêiner padrão do conteúdo das páginas internas. */
 export function Conteiner({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`mx-auto w-full max-w-6xl px-4 ${className}`}>{children}</div>;
+  return <div className={`mx-auto w-full max-w-7xl px-4 ${className}`}>{children}</div>;
 }

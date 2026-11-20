@@ -256,7 +256,13 @@ function AjustarTamanho({ cheia }: { cheia: boolean }) {
   const mapa = useMap();
   useEffect(() => {
     const t = window.setTimeout(() => mapa.invalidateSize(), 60);
-    return () => window.clearTimeout(t);
+    // Também quando a caixa do mapa muda de tamanho (janela redimensionada, lista aberta...).
+    const obs = new ResizeObserver(() => mapa.invalidateSize());
+    obs.observe(mapa.getContainer());
+    return () => {
+      window.clearTimeout(t);
+      obs.disconnect();
+    };
   }, [cheia, mapa]);
   return null;
 }
@@ -386,7 +392,8 @@ type Props = { alvo: Alvo };
 export default function MapaUnidades({ alvo }: Props) {
   const [resp, setResp] = useState<RespostaMapa | null>(null);
   const [erro, setErro] = useState(false);
-  const [filtro, setFiltro] = useState<Record<Categoria, boolean>>({ ubs: true, upa: true, hospital: true, caps: true, maternidade: true, policlinica: true });
+  // Filtro de escolha direta: null = todas; tocar num tipo mostra só ele (tocar de novo volta para todas).
+  const [tipo, setTipo] = useState<Categoria | null>(null);
   const [limites, setLimites] = useState<L.LatLngBounds | null>(null);
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [ficha, setFicha] = useState<Ficha | null>(null);
@@ -396,6 +403,15 @@ export default function MapaUnidades({ alvo }: Props) {
   const [municipioId, setMunicipioId] = useState<number | null>(null);
   const [cheia, setCheia] = useState(false);
   const local = useLocalizacao();
+  // Tela larga? (decide onde a lista "Mais perto" aparece)
+  const [largo, setLargo] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const mudou = () => setLargo(mq.matches);
+    mq.addEventListener('change', mudou);
+    return () => mq.removeEventListener('change', mudou);
+  }, []);
+  const sobreMapa = largo;
 
   useEffect(() => {
     const controle = new AbortController();
@@ -447,7 +463,7 @@ export default function MapaUnidades({ alvo }: Props) {
 
   // A base já só tem a rede do SUS (a carga descarta privados sem atendimento SUS).
   const base = useMemo(() => resp?.dados ?? [], [resp]);
-  const visiveisPorFiltro = useMemo(() => base.filter((p) => filtro[p[4]]), [base, filtro]);
+  const visiveisPorFiltro = useMemo(() => (tipo ? base.filter((p) => p[4] === tipo) : base), [base, tipo]);
   const contagem = useMemo(() => {
     const c: Partial<Record<Categoria, number>> = {};
     for (const p of base) c[p[4]] = (c[p[4]] ?? 0) + 1;
@@ -498,6 +514,40 @@ export default function MapaUnidades({ alvo }: Props) {
     );
   }
 
+  // No computador, a lista "Mais perto" vira um painel sobre o mapa (o mapa não encolhe); no celular fica abaixo.
+  const listaPerto = origem && perto.length > 0 && (
+          <section aria-labelledby="titulo-perto" className={
+            sobreMapa
+              ? 'absolute bottom-7 left-2 top-[92px] z-[640] w-[280px] overflow-auto rounded-cartao border-[1.5px] border-texto bg-superficie p-2 shadow-[3px_3px_0_var(--c-texto)]'
+              : `mt-2 min-w-0 ${cheia ? 'max-h-[30vh] overflow-auto' : ''}`
+          }>
+            <h3 id="titulo-perto" className="px-1 font-titulo text-lg">
+              Mais perto {origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}
+              {origem.aproximado && <span className="ml-2 font-texto text-xs text-texto-sec">(posição aproximada: centro do município)</span>}
+            </h3>
+            {/* minmax(0,1fr) e min-w-0: nomes longos são cortados com "..." em vez de alargar a página. */}
+            <ol className={`mt-1 grid grid-cols-[minmax(0,1fr)] gap-1 ${sobreMapa ? '' : 'sm:grid-cols-2'}`}>
+              {perto.map((p) => (
+                <li key={p.cnes} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => escolher(p.cnes, true)}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-campo px-2 py-1.5 text-left hover:bg-superficie-2 ${escolhida === p.cnes ? 'bg-superficie-2' : ''}`}
+                  >
+                    <IconeCategoria categoria={p.cat} tamanho={18} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{p.nome}</span>
+                      <span className="text-xs text-texto-sec">{CATEGORIAS[p.cat].nomeCurto}</span>
+                    </span>
+                    <span className="shrink-0 font-titulo text-base tabular-nums">{formatarDistancia(p.km)}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <p className="px-1 text-xs text-texto-sec">Distância em linha reta. O caminho de verdade aparece em "Como chegar".</p>
+          </section>
+        );
+
   const botaoMapa =
     'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-campo border-[1.5px] border-texto bg-superficie px-2.5 text-sm font-bold text-texto shadow-[2px_2px_0_var(--c-texto)] transition-[scale] duration-150 active:scale-[0.97]';
 
@@ -505,23 +555,33 @@ export default function MapaUnidades({ alvo }: Props) {
     <div
       // "isolate" prende as camadas do mapa (o Leaflet usa z-index até 1000) dentro deste bloco:
       // sem isso o mapa passava por cima da tela de abertura e do cabeçalho.
-      className={cheia ? 'fixed inset-0 z-[90] isolate flex flex-col bg-fundo p-2 sm:p-4' : 'relative isolate'}
+      className={cheia ? 'fixed inset-0 z-[90] isolate flex flex-col bg-fundo p-2 sm:p-4' : 'relative isolate lg:flex lg:h-full lg:min-h-0 lg:flex-col'}
       role={cheia ? 'dialog' : undefined}
       aria-modal={cheia || undefined}
       aria-label={cheia ? 'Mapa em tela cheia' : undefined}
     >
-      <div className={`impresso relative rounded-campo p-2 sm:p-3 ${cheia ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
+      <div className={`impresso relative rounded-campo p-2 sm:p-3 ${cheia ? 'flex min-h-0 flex-1 flex-col' : 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col'}`}>
         {!cheia && <span className="fita -top-3 left-10 z-[500]" aria-hidden="true" />}
-        {/* Filtros: tocar liga e desliga cada tipo no mapa. No celular correm numa linha só (rolagem lateral). */}
+        {/* Filtros de escolha direta: tocar num tipo mostra só ele; "Todas" volta ao conjunto completo. No celular correm numa linha só (rolagem lateral). */}
         <div className="-mx-1 flex gap-1 overflow-x-auto border-b border-dashed border-borda px-1 pb-2 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Tipos de unidade no mapa">
+          <button
+            type="button"
+            aria-pressed={tipo === null}
+            onClick={() => setTipo(null)}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-3 text-sm font-bold transition-[scale] duration-150 active:scale-[0.96] ${
+              tipo === null ? 'border-texto bg-texto text-fundo' : 'border-borda text-texto'
+            }`}
+          >
+            Todas <span className="tabular-nums opacity-80">{formato.format(base.length)}</span>
+          </button>
           {ORDEM_CATEGORIAS.map((c) => (
             <button
               key={c}
               type="button"
-              aria-pressed={filtro[c]}
-              onClick={() => setFiltro((f) => ({ ...f, [c]: !f[c] }))}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-pilula px-2.5 text-sm font-semibold transition-[scale,opacity] duration-150 active:scale-[0.96] ${
-                filtro[c] ? 'text-texto' : 'text-texto-sec line-through opacity-60'
+              aria-pressed={tipo === c}
+              onClick={() => setTipo((t) => (t === c ? null : c))}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-2.5 text-sm font-semibold transition-[scale] duration-150 active:scale-[0.96] ${
+                tipo === c ? 'border-texto bg-superficie-2 text-texto' : 'border-transparent text-texto'
               }`}
             >
               <IconeCategoria categoria={c} tamanho={16} />
@@ -531,7 +591,7 @@ export default function MapaUnidades({ alvo }: Props) {
           ))}
         </div>
 
-        <div className={`relative mt-2 overflow-hidden rounded-[6px] border border-borda ${cheia ? 'min-h-0 flex-1' : ''}`}>
+        <div className={`relative mt-2 overflow-hidden rounded-[6px] border border-borda ${cheia ? 'min-h-0 flex-1' : 'lg:min-h-0 lg:flex-1'}`}>
           {!resp && (
             <div className="absolute inset-0 z-[600] grid place-items-center bg-fundo/80">
               <Carregando texto="Carregando as unidades no mapa..." />
@@ -562,7 +622,7 @@ export default function MapaUnidades({ alvo }: Props) {
             maxZoom={18}
             scrollWheelZoom // com o mouse sobre o mapa, a rodinha aproxima e afasta (não rola a página)
             zoomAnimation={!prefereMenosMovimento()}
-            className={`mapa-papel w-full ${cheia ? 'h-full' : 'h-[420px] sm:h-[520px]'}`}
+            className={`mapa-papel w-full ${cheia ? 'h-full' : 'h-[420px] sm:h-[520px] lg:h-full'}`}
             attributionControl
             aria-label="Mapa das unidades de saúde do estado do Rio de Janeiro. Use os botões de zoom ou a lista abaixo do mapa."
           >
@@ -580,6 +640,7 @@ export default function MapaUnidades({ alvo }: Props) {
             <AjustarTamanho cheia={cheia} />
           </MapContainer>
 
+          {sobreMapa && listaPerto}
           {/* Ficha da unidade: painel sobre o mapa (no celular, ocupa a parte de baixo). */}
           {(ficha || carregandoFicha) && (
             <div className="absolute inset-x-2 bottom-2 z-[700] max-h-[62%] overflow-auto rounded-cartao border-[1.5px] border-texto bg-superficie p-3 shadow-[3px_3px_0_var(--c-texto)] sm:inset-x-auto sm:bottom-3 sm:right-3 sm:top-[108px] sm:max-h-none sm:w-[340px] sm:p-4">
@@ -594,35 +655,7 @@ export default function MapaUnidades({ alvo }: Props) {
           </p>
         )}
 
-        {/* As mais próximas do ponto de partida, com distância. */}
-        {origem && perto.length > 0 && (
-          <section aria-labelledby="titulo-perto" className={`mt-2 min-w-0 ${cheia ? 'max-h-[30vh] overflow-auto' : ''}`}>
-            <h3 id="titulo-perto" className="px-1 font-titulo text-lg">
-              Mais perto {origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}
-              {origem.aproximado && <span className="ml-2 font-texto text-xs text-texto-sec">(posição aproximada: centro do município)</span>}
-            </h3>
-            {/* minmax(0,1fr) e min-w-0: nomes longos são cortados com "..." em vez de alargar a página. */}
-            <ol className="mt-1 grid grid-cols-[minmax(0,1fr)] gap-1 sm:grid-cols-2">
-              {perto.map((p) => (
-                <li key={p.cnes} className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => escolher(p.cnes, true)}
-                    className={`flex min-h-11 w-full items-center gap-2 rounded-campo px-2 py-1.5 text-left hover:bg-superficie-2 ${escolhida === p.cnes ? 'bg-superficie-2' : ''}`}
-                  >
-                    <IconeCategoria categoria={p.cat} tamanho={18} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{p.nome}</span>
-                      <span className="text-xs text-texto-sec">{CATEGORIAS[p.cat].nomeCurto}</span>
-                    </span>
-                    <span className="shrink-0 font-titulo text-base tabular-nums">{formatarDistancia(p.km)}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <p className="px-1 text-xs text-texto-sec">Distância em linha reta. O caminho de verdade aparece em "Como chegar".</p>
-          </section>
-        )}
+        {!sobreMapa && listaPerto}
 
         {!cheia && (
           <p className="mt-2 px-1 text-xs text-texto-sec">
@@ -640,12 +673,12 @@ export default function MapaUnidades({ alvo }: Props) {
 
       {/* Alternativa ao mapa: as unidades da área que está aparecendo. */}
       {!cheia && (
-        <details className="mt-3 min-w-0 overflow-hidden rounded-campo border border-borda bg-superficie p-3">
+        <details className="mt-3 min-w-0 overflow-hidden rounded-campo border border-borda bg-superficie p-3 lg:mt-2 lg:shrink-0 lg:py-2">
           <summary className="cursor-pointer text-sm font-semibold">
             Lista das unidades desta área do mapa ({formato.format(naArea.length)})
           </summary>
           {naArea.length > 0 ? (
-            <ul className="mt-2 max-h-72 divide-y divide-borda overflow-auto" aria-label="Unidades na área visível do mapa">
+            <ul className="mt-2 max-h-72 divide-y divide-borda overflow-auto lg:max-h-40" aria-label="Unidades na área visível do mapa">
               {naArea.slice(0, 80).map(([cnes, nome, , , cat]) => (
                 <li key={cnes}>
                   <button type="button" onClick={() => escolher(cnes, true)} className="flex min-h-11 w-full items-center gap-2 px-1 py-1.5 text-left hover:bg-superficie-2">

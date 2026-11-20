@@ -118,3 +118,10 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
 **Pedido:** "Está aparecendo hospitais particulares também. Nosso site deve ser alimentado apenas com as APIs da documentação, que são de saúde pública."
 
 **O que aconteceu:** a fonte sempre foi o CNES (da documentação), mas o CNES cadastra também estabelecimentos privados, e o mapa tinha a opção "Mostrando todas". **Correção:** a carga passou a descartar privados sem atendimento SUS (1.088); ficam 3.038 unidades: 2.893 públicas e 145 conveniadas que declaram atender pelo SUS (marcadas na ficha como "Conveniada: atende pelo SUS"). O botão "Mostrando todas" foi removido e as amostras do plano B foram geradas de novo. Também: a rodinha do mouse sobre o mapa passou a dar zoom em vez de rolar a página.
+
+## 11. Primeira seção na altura da tela e filtros de escolha direta (20/11/2026)
+**Pedidos:** regra de design: no computador, todo o conteúdo da primeira seção deve caber na tela, sem rolar (o usuário, numa tela grande, ainda precisava rolar); os filtros do mapa não podem ser de "desmarcar" (para ver só um tipo era preciso desligar todos os outros).
+
+**O que foi feito:** a primeira seção passou a ter exatamente a altura que sobra na tela (`useAlturaDaTela`), o mapa se ajusta a essa altura, a lista "Mais perto" virou um painel sobre o mapa no computador e o título também respeita a altura da tela. Filtros: "Todas" + um tipo por vez. Conferido em 1920×944, 1440×900, 1366×768, 1280×720 e 1024×768 (cabe em todos, inclusive com a lista "Mais perto" aberta) e a rodinha do mouse testada no navegador (dá zoom e a página não rola).
+
+**Correções no caminho:** na primeira tentativa a lista "Mais perto" espremia o mapa para 194 px e a coluna da busca passava do limite em janelas de 720 px de altura.

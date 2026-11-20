@@ -163,7 +163,8 @@
   /* Título grande da tela inicial: cresce com a tela, de 40 a 64 px. */
   .titulo-display {
     font-family: var(--font-titulo);
-    font-size: clamp(2.5rem, 6vw, 4rem);
+    /* Cresce com a largura, mas também respeita a altura da tela (notebooks baixos). */
+    font-size: clamp(2.25rem, min(6vw, 7.6vh), 4rem);
     line-height: 1.04;
     letter-spacing: -0.025em;
     font-weight: 500;

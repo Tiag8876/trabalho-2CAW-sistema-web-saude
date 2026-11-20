@@ -1,7 +1,9 @@
 // Tela inicial, no estilo "guia de bolso ilustrado": já na primeira tela, a busca e o mapa interativo do estado
 // (escolher um município na busca destaca ele no mapa). Depois: as cinco portas do SUS, os números da rede,
 // como funciona, a prévia do chat do Norte e a faixa de urgência. Os números vêm da /api (CNES e IBGE).
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAlturaDaTela } from '../ganchos/useAlturaDaTela';
+import { useFontes } from '../dominio/fontes';
 import { Norte } from '../componentes/Norte';
 import { FaixaUrgencia } from '../componentes/FaixaUrgencia';
 import { IconeCategoria } from '../componentes/IconeCategoria';
@@ -82,6 +84,10 @@ export function Inicio() {
     return () => window.clearTimeout(t);
   }, []);
   useRevelar();
+  // Primeira seção com a altura exata da tela no computador (recalcula se os avisos do topo mudarem).
+  const primeira = useRef<HTMLElement>(null);
+  const fontes = useFontes();
+  const alturaTela = useAlturaDaTela(primeira, `${fontes.modo}-${fontes.contemTeste}-${fontes.estado}`);
   // O mapa (Leaflet + 4 mil pontos) só começa a montar quando o navegador fica livre, depois que a página
   // já apareceu: assim o título e a busca pintam primeiro e a tela não trava no carregamento.
   const [montarMapa, setMontarMapa] = useState(false);
@@ -133,8 +139,13 @@ export function Inicio() {
   return (
     <>
       {/* ---------------- Primeira tela: busca + mapa interativo ---------------- */}
-      <section aria-labelledby="titulo-inicio" className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-start gap-10 px-4 pb-16 pt-8 sm:pt-12 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-        <div className="min-w-0 lg:pt-10" {...(grifado ? { 'data-revelado': '' } : {})}>
+      <section
+        ref={primeira}
+        aria-labelledby="titulo-inicio"
+        style={alturaTela ? { height: alturaTela } : undefined}
+        className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] items-start gap-10 px-4 pb-16 pt-8 sm:pt-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-stretch lg:gap-12 lg:pb-4 lg:pt-5"
+      >
+        <div className="min-w-0 lg:self-center" {...(grifado ? { 'data-revelado': '' } : {})}>
           <p className="sobretitulo flex items-center gap-2">
             Guia de bolso da saúde pública · RJ <Seta />
           </p>
@@ -165,7 +176,7 @@ export function Inicio() {
               {aviso ?? local.erro ?? ''}
             </p>
           </div>
-          <ul className="mt-6 flex flex-wrap gap-2" aria-label="As cinco portas do SUS">
+          <ul className="mt-6 flex flex-wrap gap-2 lg:[@media(max-height:780px)]:hidden" aria-label="As cinco portas do SUS">
             {PORTAS.map((p) => (
               <li key={p.categoria}>
                 <a
@@ -179,7 +190,7 @@ export function Inicio() {
             ))}
           </ul>
           {/* O Norte ensina a usar o mapa ao lado (só na tela larga, onde o mapa está à direita). */}
-          <div className="mt-8 hidden items-end gap-3 lg:flex">
+          <div className="mt-8 hidden items-end gap-3 lg:flex [@media(max-height:900px)]:!hidden">
             <Norte estado="acenando" tamanho={92} seguirCursor decorativo />
             <p className="relative mb-6 max-w-[15rem] rounded-cartao border-[1.5px] border-borda bg-superficie px-3.5 py-2.5 text-sm text-texto-sec">
               Busque seu município ou aproxime o mapa e toque numa unidade para ver endereço, horário e como chegar. →
@@ -187,14 +198,14 @@ export function Inicio() {
           </div>
         </div>
 
-        <div id="mapa" className="relative min-w-0 scroll-mt-24">
+        <div id="mapa" className="relative min-w-0 scroll-mt-24 lg:h-full lg:min-h-0">
           <h2 className="sr-only">Mapa interativo das unidades de saúde do estado</h2>
           {montarMapa ? (
-            <Suspense fallback={<div className="impresso grid h-[520px] place-items-center rounded-campo sm:h-[600px]"><Carregando texto="Abrindo o mapa..." /></div>}>
+            <Suspense fallback={<div className="impresso grid h-[520px] place-items-center rounded-campo sm:h-[600px] lg:h-full"><Carregando texto="Abrindo o mapa..." /></div>}>
               <MapaUnidades alvo={alvo} />
             </Suspense>
           ) : (
-            <div className="impresso grid h-[520px] place-items-center rounded-campo sm:h-[600px]">
+            <div className="impresso grid h-[520px] place-items-center rounded-campo sm:h-[600px] lg:h-full">
               <Carregando texto="Abrindo o mapa..." />
             </div>
           )}
@@ -203,7 +214,7 @@ export function Inicio() {
 
       {/* ---------------- As cinco portas ---------------- */}
       <section aria-labelledby="titulo-portas" className="rota-tracejada">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:py-20">
           <div data-revelar className="max-w-2xl">
             <p className="sobretitulo">As cinco portas</p>
             <h2 id="titulo-portas" className="mt-2 text-[clamp(1.9rem,4vw,2.75rem)] leading-tight">
@@ -249,7 +260,7 @@ export function Inicio() {
 
       {/* ---------------- Números da rede (estilo cartaz) ---------------- */}
       <section aria-labelledby="titulo-numeros" className="rota-tracejada bg-superficie-2">
-        <div className="mx-auto max-w-6xl px-4 py-14">
+        <div className="mx-auto max-w-7xl px-4 py-14">
           <h2 id="titulo-numeros" className="sobretitulo">
             A rede no estado, em números
           </h2>
@@ -274,7 +285,7 @@ export function Inicio() {
 
       {/* ---------------- Como funciona ---------------- */}
       <section aria-labelledby="titulo-como" className="rota-tracejada">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:py-20">
           <div data-revelar>
             <p className="sobretitulo">Como funciona</p>
             <h2 id="titulo-como" className="mt-2 text-[clamp(1.9rem,4vw,2.75rem)] leading-tight">
@@ -301,7 +312,7 @@ export function Inicio() {
 
       {/* ---------------- Conheça o Norte ---------------- */}
       <section aria-labelledby="titulo-norte" className="rota-tracejada">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:py-20 lg:grid-cols-2">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-16 sm:py-20 lg:grid-cols-2">
           <div data-revelar>
             <p className="sobretitulo">Conheça o Norte</p>
             <h2 id="titulo-norte" className="mt-2 text-[clamp(1.9rem,4vw,2.75rem)] leading-tight">
@@ -345,7 +356,7 @@ export function Inicio() {
       </section>
 
       {/* ---------------- Urgência ---------------- */}
-      <div className="mx-auto max-w-6xl px-4 pb-16">
+      <div className="mx-auto max-w-7xl px-4 pb-16">
         <div data-revelar>
           <FaixaUrgencia />
         </div>
