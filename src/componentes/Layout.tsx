@@ -1,5 +1,6 @@
-// Moldura de todas as telas: selo acadêmico, cabeçalho, conteúdo, linha da fonte dos dados e rodapé fixo
-// com o SAMU 192. Assim nenhuma tela esquece os avisos obrigatórios do enunciado.
+// Moldura de todas as telas: selo acadêmico, cabeçalho, conteúdo, linha da fonte, rodapé completo e a faixa
+// fixa com o SAMU 192. Assim nenhuma tela esquece os avisos obrigatórios do enunciado.
+// O cabeçalho é escuro e translúcido (o "palco" da marca) e fica preso no topo ao rolar.
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { Logo } from './Logo';
@@ -16,7 +17,7 @@ function BotaoTema() {
       type="button"
       onClick={alternar}
       aria-pressed={escuro}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-pilula px-3 text-sm font-medium text-texto hover:bg-superficie-2"
+      className="no-escuro inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-pilula px-3 text-sm font-semibold text-texto-noite transition-colors hover:bg-white/10"
     >
       <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
         {escuro ? (
@@ -34,70 +35,128 @@ function BotaoTema() {
   );
 }
 
-function LinhaFonte() {
+const LINKS = [
+  { href: '/', texto: 'Início' },
+  { href: '/sobre', texto: 'Sobre os dados' },
+  { href: '/design', texto: 'Design system' },
+];
+
+export function LinhaFonte({ escuro = false }: { escuro?: boolean }) {
   const f = useFontes();
   if (f.estado === 'carregando') return <p className="h-5" aria-hidden="true" />;
   return (
-    <p className="text-sm text-texto-sec">
+    <p className={`text-sm ${escuro ? 'text-texto-noite-sec' : 'text-texto-sec'}`}>
       Fonte: CNES/Ministério da Saúde, atualizado em {formatarData(f.cnes)}; IBGE, atualizado em {formatarData(f.ibge)}.{' '}
-      <Link href="/sobre" className="font-medium">
+      <Link href="/sobre" className={`font-semibold ${escuro ? 'text-[#8FD0FF]' : ''}`}>
         Sobre os dados
       </Link>
     </p>
   );
 }
 
+function Rodape() {
+  return (
+    <footer className="palco no-escuro relative overflow-hidden" aria-labelledby="titulo-rodape">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-28 pt-16 sm:grid-cols-[1.4fr_1fr_1fr]">
+        <div>
+          <div className="flex items-center gap-3">
+            <Logo tamanho={44} sobreEscuro />
+            <p id="titulo-rodape" className="font-titulo text-2xl font-extrabold text-white">
+              Bússola <span className="text-[#8FD0FF]">SUS</span>
+            </p>
+          </div>
+          <p className="mt-4 max-w-sm text-texto-noite-sec">
+            Um guia para encontrar a porta certa do SUS no estado do Rio de Janeiro, feito com dados abertos do Ministério da Saúde e do IBGE.
+          </p>
+          <p className="mt-6 inline-flex rounded-pilula border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-texto-noite">
+            Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde.
+          </p>
+        </div>
+        <nav aria-label="Rodapé">
+          <h2 className="text-sm font-bold uppercase tracking-[0.14em] text-texto-noite-sec">Navegue</h2>
+          <ul className="mt-3 space-y-1">
+            {LINKS.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="inline-flex min-h-11 items-center font-semibold text-white no-underline hover:text-[#8FD0FF]">
+                  {l.texto}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div>
+          <h2 className="text-sm font-bold uppercase tracking-[0.14em] text-texto-noite-sec">Privacidade</h2>
+          <p className="mt-3 text-texto-noite-sec">Sem login, sem cookies de rastreio, sem analytics. Sua localização, quando usada, fica no seu aparelho.</p>
+          <div className="mt-5">
+            <LinhaFonte escuro />
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const f = useFontes();
   return (
-    <div className="flex min-h-dvh flex-col pb-16">
+    <div className="flex min-h-dvh flex-col">
       <a
         href="#conteudo"
-        className="sr-only z-50 rounded-campo bg-azul px-4 py-2 font-semibold text-sobre-azul focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        className="sr-only z-[60] rounded-campo bg-azul px-4 py-2 font-semibold text-sobre-azul focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
         Pular para o conteúdo
       </a>
-      <header className="border-b border-borda bg-superficie/80 backdrop-blur">
-        <p className="bg-marinho px-4 py-1.5 text-center text-xs font-medium text-sobre-escuro sm:text-sm">
+      <header className="no-escuro sticky top-0 z-40 border-b border-white/10 bg-[#04182A]/95 text-texto-noite backdrop-blur-xl">
+        <p className="border-b border-white/5 bg-[#03111D] px-3 py-1 text-center text-[11px] font-medium leading-snug text-texto-noite sm:py-1.5 sm:text-[13px]">
           Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde.
         </p>
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2">
-          <Link href="/" className="flex min-h-11 items-center gap-2 rounded-campo text-texto no-underline">
-            <Logo tamanho={36} />
-            <span className="font-titulo text-lg font-bold tracking-tight">
-              Bússola <span className="text-azul-texto">SUS</span>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-1 sm:py-2.5">
+          <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-campo text-white no-underline">
+            <Logo tamanho={34} sobreEscuro />
+            <span className="font-titulo text-lg font-extrabold tracking-tight sm:text-xl">
+              Bússola <span className="text-[#8FD0FF]">SUS</span>
             </span>{' '}
-            <span className="rounded-pilula bg-superficie-2 px-2 py-0.5 text-xs font-semibold text-texto-sec">RJ</span>
+            <span className="rounded-pilula border border-white/15 bg-white/10 px-2 py-0.5 text-xs font-bold text-texto-noite">RJ</span>
           </Link>
           <nav aria-label="Principal" className="flex items-center gap-1">
-            <Link href="/sobre" className="hidden min-h-11 items-center rounded-pilula px-3 text-sm font-medium text-texto no-underline hover:bg-superficie-2 sm:inline-flex">
+            <Link
+              href="/sobre"
+              className="hidden min-h-11 items-center rounded-pilula px-3 text-sm font-semibold text-texto-noite no-underline transition-colors hover:bg-white/10 sm:inline-flex"
+            >
               Sobre os dados
             </Link>
             <BotaoTema />
           </nav>
         </div>
       </header>
-      <main id="conteudo" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 outline-none sm:py-10">
+      <main id="conteudo" tabIndex={-1} className="w-full flex-1 outline-none">
         {(f.modo === 'offline' || f.contemTeste) && (
-          <div className="mb-6 space-y-2">
+          <div className="mx-auto max-w-6xl space-y-2 px-4 pt-4">
             {f.modo === 'offline' && <AvisoOffline data={f.cnes} />}
             {f.contemTeste && <AvisoTeste />}
           </div>
         )}
         {children}
-        <div className="mt-10 border-t border-borda pt-4">
-          <LinhaFonte />
-        </div>
       </main>
-      <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-borda bg-superficie/95 backdrop-blur">
-        <p className="mx-auto max-w-5xl px-4 py-2.5 text-center text-sm text-texto">
-          Informativo. Não substitui atendimento de saúde. Emergência:{' '}
-          <a href="tel:192" className="font-bold text-urgencia-texto">
-            SAMU 192
-          </a>
-          .
+      <Rodape />
+      {/* Faixa fixa obrigatória: aviso e SAMU 192 sempre à vista. */}
+      <aside aria-label="Aviso de emergência" className="no-escuro fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#04182A]/90 backdrop-blur-xl">
+        <p className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3 py-1.5 text-center text-xs leading-snug text-texto-noite sm:py-2 sm:text-sm">
+          <span>Informativo. Não substitui atendimento de saúde.</span>{' '}
+          <span>
+            Emergência:{' '}
+            <a href="tel:192" className="inline-flex min-h-8 items-center rounded-pilula bg-urgencia px-2.5 font-extrabold text-sobre-escuro no-underline">
+              SAMU 192
+            </a>
+            <span>.</span>
+          </span>
         </p>
-      </footer>
+      </aside>
     </div>
   );
+}
+
+/** Contêiner padrão do conteúdo das páginas internas. */
+export function Conteiner({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={`mx-auto w-full max-w-6xl px-4 ${className}`}>{children}</div>;
 }

@@ -16,6 +16,7 @@
           tema = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
         }
         document.documentElement.dataset.tema = tema;
+        document.documentElement.classList.add('js'); // ativa a revelação ao rolar (sem JS, tudo aparece)
       })();
     </script>
   </head>

@@ -2,9 +2,9 @@
 // role="status" faz o leitor de tela anunciar o texto. Com movimento reduzido, a agulha fica parada.
 import { Norte } from './Norte';
 
-type Props = { texto?: string; comNorte?: boolean };
+type Props = { texto?: string; comNorte?: boolean; /** Sobre o palco escuro: texto claro. */ sobreEscuro?: boolean };
 
-export function Carregando({ texto = 'Procurando unidades perto de você...', comNorte = false }: Props) {
+export function Carregando({ texto = 'Procurando unidades perto de você...', comNorte = false, sobreEscuro = false }: Props) {
   return (
     <div role="status" aria-live="polite" className="flex flex-col items-center gap-3 py-8 text-center">
       {comNorte ? (
@@ -25,7 +25,7 @@ export function Carregando({ texto = 'Procurando unidades perto de você...', co
           </g>
         </svg>
       )}
-      <p className="font-medium text-texto-sec">{texto}</p>
+      <p className={`font-medium ${sobreEscuro ? 'text-texto-noite-sec' : 'text-texto-sec'}`}>{texto}</p>
     </div>
   );
 }

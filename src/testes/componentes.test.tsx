@@ -26,15 +26,15 @@ afterEach(() => {
 });
 
 describe('Norte (mascote)', () => {
-  const estados: EstadoNorte[] = ['parado', 'pensando', 'feliz', 'preocupado', 'alerta'];
+  const estados: EstadoNorte[] = ['parado', 'pensando', 'feliz', 'preocupado', 'alerta', 'acenando'];
   for (const e of estados) {
     it(`estado "${e}" tem texto alternativo próprio`, () => {
       render(<Norte estado={e} />);
       expect(screen.getByRole('img', { name: DESCRICAO_NORTE[e] })).toBeTruthy();
     });
   }
-  it('os 5 textos alternativos são diferentes entre si', () => {
-    expect(new Set(Object.values(DESCRICAO_NORTE)).size).toBe(5);
+  it('os 6 textos alternativos são diferentes entre si', () => {
+    expect(new Set(Object.values(DESCRICAO_NORTE)).size).toBe(6);
   });
   it('decorativo fica escondido do leitor de tela', () => {
     const { container } = render(<Norte decorativo />);
@@ -105,10 +105,10 @@ describe('Layout (avisos obrigatórios em toda tela)', () => {
       ] }),
     }));
     renderizar();
-    expect(screen.getByText('Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde.')).toBeTruthy();
-    expect(screen.getByRole('contentinfo').textContent).toContain('Informativo. Não substitui atendimento de saúde. Emergência: SAMU 192.');
+    expect(screen.getAllByText('Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde.').length).toBeGreaterThan(0);
+    expect(screen.getByRole('complementary', { name: 'Aviso de emergência' }).textContent?.replace(/\s+/g, ' ')).toContain('Informativo. Não substitui atendimento de saúde. Emergência: SAMU 192.');
     expect(screen.getByRole('link', { name: 'SAMU 192' }).getAttribute('href')).toBe('tel:192');
-    expect((await screen.findByText(/Fonte: CNES/)).textContent).toContain('Fonte: CNES/Ministério da Saúde, atualizado em 18/11/2026; IBGE, atualizado em 18/11/2026.');
+    expect((await screen.findAllByText(/Fonte: CNES/))[0].textContent).toContain('Fonte: CNES/Ministério da Saúde, atualizado em 18/11/2026; IBGE, atualizado em 18/11/2026.');
     expect(screen.queryByText(/modo offline/)).toBeNull();
   });
 

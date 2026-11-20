@@ -2,7 +2,7 @@
 // A página do design system é carregada sob demanda (lazy) para não pesar na tela inicial.
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { Route, Switch } from 'wouter';
-import { Layout } from './componentes/Layout';
+import { Conteiner, Layout } from './componentes/Layout';
 import { Abertura } from './componentes/Abertura';
 import { Carregando } from './componentes/Carregando';
 import { ProvedorFontes } from './dominio/fontes';
@@ -44,13 +44,23 @@ export default function App() {
       <Layout>
         <Switch>
           <Route path="/" component={Inicio} />
-          <Route path="/sobre" component={Sobre} />
-          <Route path="/design">
-            <Suspense fallback={<Carregando texto="Carregando o design system..." />}>
-              <DesignSystem reverAbertura={reverAbertura} />
-            </Suspense>
+          <Route path="/sobre">
+            <Conteiner className="py-10 sm:py-16">
+              <Sobre />
+            </Conteiner>
           </Route>
-          <Route component={NaoEncontrada} />
+          <Route path="/design">
+            <Conteiner className="py-10 sm:py-16">
+              <Suspense fallback={<Carregando texto="Carregando o design system..." />}>
+                <DesignSystem reverAbertura={reverAbertura} />
+              </Suspense>
+            </Conteiner>
+          </Route>
+          <Route>
+            <Conteiner className="py-10 sm:py-16">
+              <NaoEncontrada />
+            </Conteiner>
+          </Route>
         </Switch>
       </Layout>
     </ProvedorFontes>

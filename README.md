@@ -15,7 +15,7 @@ npm run build
 
 ## Identidade visual e design system
 
-Logotipo próprio (rosa dos ventos de 8 pontas com agulha âmbar, desenhada em código), paleta azul e verde com contraste AA conferido por teste automático nos dois temas, fontes Sora e Inter servidas pelo próprio site, mascote "Norte" com 5 estados e animações em CSS que respeitam "reduzir movimento". Tudo pode ser visto na página `/design` do app.
+Conceito "carta náutica viva": um palco noturno de oceano com aurora, estrelas, rosa dos ventos e o litoral do Rio desenhados em código; logotipo próprio (rosa dos ventos com agulha âmbar); ilustrações próprias de cada porta do SUS; mapa do estado com as 4.123 unidades reais acesas; mascote "Norte" com 6 estados (os olhos seguem o cursor); fontes Bricolage Grotesque e Plus Jakarta Sans servidas pelo próprio site. Contraste AA conferido por teste automático nos dois temas; tudo fica parado para quem pede "reduzir movimento". Lighthouse no celular (20/11/2026): desempenho 97, acessibilidade 100, boas práticas 100. A vitrine dos componentes está em `/design`.
 
 ## Banco e carga dos dados
 

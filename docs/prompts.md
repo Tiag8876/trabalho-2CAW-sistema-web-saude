@@ -72,3 +72,20 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
 - Revendo as capturas de tela: a tabela de contraste mostrava "NaN" porque o CSS compactado usa `#fff` (forma curta) e a função só entendia 6 dígitos; os braços do Norte sumiam no tema escuro. Os dois foram corrigidos e cobertos por teste.
 - Medido: JavaScript inicial de 79 KB comprimido (orçamento: 110 KB).
 - Revisão automática do diff (`/code-review`, nível medium) achou mais 9 pontos, todos corrigidos: a textura da tela inicial criava rolagem lateral entre 640 e 1110 px; 6 seções do `/design` ficavam sem nome para leitor de tela (id com espaços); o aviso "Dados de teste" nunca apareceria porque o front não repassava `?teste=1` para a API; os códigos das cores no `/design` não acompanhavam a troca de tema; o Norte em alerta aparecia sem o SAMU 192 ao lado; havia cor de texto fixa (`text-white`) em vez de token; a linha de fonte não usava a forma "atualizado em"; a faixa de urgência repetiria id se aparecesse duas vezes; o skeleton calculava largura negativa a partir da 8ª linha. A verificação no navegador passou a cobrir as larguras 320, 640, 768, 1024 e 1110 px.
+
+## 6. Redesenho da identidade visual (20/11/2026)
+**Pedido:** "Tá horrível. Tá muito minimalista, tá muito esquisito... Eu quero um site com um design maravilhoso, com uma inteligência visual maravilhosa, uma identidade visual linda... Um site que a pessoa abre e fala: que site lindo."
+
+**O que foi feito:**
+- Novo conceito "carta náutica viva": palco noturno de oceano (cabeçalho, abertura da página, mapa e rodapé) com aurora, estrelas, rosa dos ventos girando devagar e o litoral do Rio com morros, bondinho e ondas, tudo em SVG feito em código.
+- Fontes trocadas por Bricolage Grotesque (títulos) e Plus Jakarta Sans (texto); logotipo e mascote com degradê, brilho e volume; o Norte ganhou o estado "acenando" e olhos que seguem o cursor.
+- Tela inicial nova: busca de município com autocompletar acessível, números reais animados (de `/api/resumo`), seis portas do SUS com ilustrações próprias, mapa do estado com as 4.123 unidades reais acesas e painel por município (de `/api/panorama`, com malha do IBGE carregada no banco pela migration 003), como funciona, prévia do chat do Norte, faixa de urgência e rodapé completo.
+
+**Correções durante o trabalho (vistas nas capturas de tela):**
+- No celular a página vazava para a direita: o campo de busca forçava a coluna a 430 px; resolvido com `min-w-0` e `w-0` no campo.
+- Os morros quase não apareciam (escuros sobre o fundo escuro): ganharam camadas mais claras, contorno de luz e brilho de horizonte.
+- Os braços do Norte sumiam no palco escuro; o cabeçalho ficava cinza por ser translúcido sobre o fundo claro.
+- O campo de busca recebia foco sem anel visível; as estrelas continuavam animando para quem pede menos movimento (atraso da animação não era zerado).
+- Medido: Lighthouse no celular 97 (desempenho), 100 (acessibilidade), 100 (boas práticas); JavaScript inicial de 89 KB comprimido.
+- Revisão automática do diff (`/code-review`, nível medium) achou 10 pontos, todos corrigidos: a animação dos pontos do mapa nunca rodava (o `ResizeObserver` dispara uma vez no início e cancelava tudo); o mapa quebraria em silêncio num banco sem a malha; a tela mostrava os números embutidos como se fossem da API enquanto ela não respondia; "Explorar" com o campo vazio escolhia Angra dos Reis sozinho; seta para baixo sem sugestões deixava o campo travado; a busca não tentava de novo depois de uma falha; o painel do mapa era relido pelo leitor de tela a cada passada de mouse; unidades de teste ficavam fora do desenho; a data do CNES podia vir da carga de teste; o gerador de amostras não parava com aviso claro sem carga do CNES.
+- Depois das correções, a verificação no navegador pegou um erro real ("undefined is not iterable"): o horário do quadro de animação pode vir antes do instante inicial, a conta do progresso ficava negativa e o desenho lia pontos de índice negativo. O contador de números tinha o mesmo risco (número negativo por um instante). Os dois passaram a limitar o progresso entre 0 e 1.

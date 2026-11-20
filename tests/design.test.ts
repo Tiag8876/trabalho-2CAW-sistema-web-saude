@@ -11,7 +11,9 @@ function tokens(seletor: string): Record<string, string> {
   const bloco = css.slice(inicio, css.indexOf('}', inicio));
   return Object.fromEntries([...bloco.matchAll(/--c-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
 }
-const TEMAS = { claro: tokens(':root {'), escuro: tokens("[data-tema='escuro'] {") };
+// O tema escuro só redefine parte das cores; o resto é herdado do claro (igual ao navegador).
+const claro = tokens(':root {');
+const TEMAS = { claro, escuro: { ...claro, ...tokens("[data-tema='escuro'] {") } };
 
 // [texto, fundo, mínimo]: 4,5 para texto (AA); 3 para o anel de foco (componente de interface).
 const PARES: [string, string, number][] = [
@@ -22,6 +24,9 @@ const PARES: [string, string, number][] = [
   ['urgencia-texto', 'urgencia-fundo', 4.5], ['urgencia-texto', 'superficie', 4.5], ['texto', 'urgencia-fundo', 4.5],
   ['sobre-escuro', 'urgencia', 4.5], ['aviso-texto', 'aviso-fundo', 4.5], ['sobre-escuro', 'marinho', 4.5],
   ['texto', 'aviso-fundo', 4.5], ['foco', 'fundo', 3], ['foco', 'superficie', 3],
+  // Palco escuro da marca (cabeçalho, tela inicial, mapa e rodapé): o ponto mais claro do degradê é o oceano.
+  ['texto-noite', 'noite', 4.5], ['texto-noite', 'oceano', 4.5], ['texto-noite-sec', 'noite', 4.5],
+  ['texto-noite-sec', 'noite-2', 4.5], ['sobre-escuro', 'oceano', 4.5],
 ];
 
 describe('contraste das cores (WCAG AA)', () => {

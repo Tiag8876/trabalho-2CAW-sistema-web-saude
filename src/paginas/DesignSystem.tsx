@@ -100,9 +100,10 @@ function TabelaContraste({ tema }: { tema: string | undefined }) {
 }
 
 const CORES = ['fundo', 'superficie', 'superficie-2', 'borda', 'texto', 'texto-sec', 'marinho', 'azul', 'verde', 'agulha', 'urgencia'];
-const ESTADOS: EstadoNorte[] = ['parado', 'pensando', 'feliz', 'preocupado', 'alerta'];
+const ESTADOS: EstadoNorte[] = ['parado', 'acenando', 'pensando', 'feliz', 'preocupado', 'alerta'];
 const QUANDO: Record<EstadoNorte, string> = {
-  parado: 'Na abertura e no chat: respira e pisca devagar.',
+  parado: 'No chat e nos cartões: respira e pisca devagar.',
+  acenando: 'Na tela inicial: acena e segue o cursor com os olhos.',
   pensando: 'Durante o carregamento: a agulha gira.',
   feliz: 'Resultado encontrado: dá um pulinho.',
   preocupado: 'Erro ou nenhum resultado: a agulha cai.',
@@ -215,7 +216,7 @@ export default function DesignSystem({ reverAbertura }: { reverAbertura: () => v
       </Secao>
 
       <Secao titulo="Mascote: Norte" descricao="Uma bussolinha com a agulha âmbar como topete. Cada estado tem texto alternativo próprio.">
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {ESTADOS.map((e) => (
             <li key={e} className="flex flex-col items-center gap-2 rounded-cartao border border-borda bg-superficie p-4 text-center">
               <Norte estado={e} tamanho={120} />

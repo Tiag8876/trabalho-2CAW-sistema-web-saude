@@ -33,13 +33,14 @@ export function Abertura({ aoTerminar }: { aoTerminar: () => void }) {
     <div
       aria-hidden="true"
       data-testid="abertura"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-fundo ${saindo ? 'abertura--saindo' : ''}`}
+      className={`palco grao fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 ${saindo ? 'abertura--saindo' : ''}`}
     >
-      <Logo tamanho={132} animado angulo={180} />
-      <p className="aparecer font-titulo text-t2 font-bold" style={{ animationDelay: '0.55s' }}>
-        Bússola <span className="text-azul-texto">SUS</span>
+      <div className="absolute h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(242,165,65,0.3),transparent_65%)] blur-2xl" />
+      <Logo tamanho={148} animado angulo={180} sobreEscuro className="relative" />
+      <p className="aparecer relative font-titulo text-4xl font-extrabold text-white" style={{ animationDelay: '0.55s' }}>
+        Bússola <span className="text-[#8FD0FF]">SUS</span>
       </p>
-      <p className="aparecer text-texto-sec" style={{ animationDelay: '0.75s' }}>
+      <p className="aparecer relative text-texto-noite-sec" style={{ animationDelay: '0.75s' }}>
         A porta certa do SUS no estado do Rio
       </p>
     </div>
