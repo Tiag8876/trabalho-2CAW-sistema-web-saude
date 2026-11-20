@@ -5,9 +5,12 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { nomeBusca } from '../../shared/texto';
 import { carregarMunicipios, type MunicipioLista } from '../dominio/municipios';
 
-type Props = { aoEscolher: (m: MunicipioLista) => void; rotuloBotao?: string };
+// Se a pessoa digitar um CEP (8 números), a busca chama aoBuscarCep em vez de sugerir municípios.
+const E_CEP = /^\s*\d{5}-?\d{3}\s*$/;
 
-export function BuscaMunicipio({ aoEscolher, rotuloBotao = 'Explorar' }: Props) {
+type Props = { aoEscolher: (m: MunicipioLista) => void; aoBuscarCep?: (cep: string) => void; rotuloBotao?: string };
+
+export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explorar' }: Props) {
   const id = useId();
   const [texto, setTexto] = useState('');
   const [lista, setLista] = useState<MunicipioLista[] | null>(null);
@@ -24,7 +27,7 @@ export function BuscaMunicipio({ aoEscolher, rotuloBotao = 'Explorar' }: Props) 
   };
 
   const sugestoes = useMemo(() => {
-    if (!lista) return [];
+    if (!lista || /\d/.test(texto)) return []; // números = CEP: não sugere município
     const q = nomeBusca(texto);
     if (!q) return lista.slice(0, 6);
     return lista
@@ -61,6 +64,11 @@ export function BuscaMunicipio({ aoEscolher, rotuloBotao = 'Explorar' }: Props) 
 
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
+    if (aoBuscarCep && E_CEP.test(texto)) {
+      setAberta(false);
+      aoBuscarCep(texto.replace(/\D/g, ''));
+      return;
+    }
     // Campo vazio: não escolhe nada sozinho, só abre a lista para a pessoa escolher.
     if (nomeBusca(texto) && sugestoes[0]) escolher(sugestoes[ativo] ?? sugestoes[0]);
     else {
@@ -74,7 +82,7 @@ export function BuscaMunicipio({ aoEscolher, rotuloBotao = 'Explorar' }: Props) 
   return (
     <form role="search" onSubmit={enviar} className="relative w-full">
       <label htmlFor={`${id}-campo`} className="mb-2 block text-sm font-semibold text-texto">
-        Comece pelo seu município
+        Seu município ou CEP
       </label>
       {/* O anel de foco fica no contorno inteiro do campo (o input em si não tem contorno próprio). */}
       <div className="impresso flex items-center gap-2 rounded-cartao p-1.5 pl-4 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-foco">
@@ -92,7 +100,7 @@ export function BuscaMunicipio({ aoEscolher, rotuloBotao = 'Explorar' }: Props) 
           aria-autocomplete="list"
           aria-activedescendant={mostrarLista ? `${id}-op-${ativo}` : undefined}
           autoComplete="off"
-          placeholder="Seu município (ex.: Niterói)"
+          placeholder="Ex.: Niterói ou 24358-080"
           value={texto}
           onFocus={() => {
             preparar();

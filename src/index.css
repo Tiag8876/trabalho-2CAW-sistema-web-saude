@@ -214,6 +214,10 @@
 .grupo-unidades span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   color: #14283a; font: 600 14px/1 var(--font-titulo); font-variant-numeric: tabular-nums; }
 .grupo-unidades:hover { background: #f6dfb4; }
+/* Rótulo fixo do ponto de partida ("Você está aqui" / CEP). */
+.leaflet-tooltip.rotulo-origem { background: #1f5f99; color: #fff; border: 0; border-radius: 999px; padding: 3px 10px;
+  font: 700 12px/1.3 var(--font-texto); box-shadow: 2px 2px 0 #14283a; }
+.leaflet-tooltip.rotulo-origem::before { border-top-color: #1f5f99; }
 
 /* ---------- Revelação ao rolar: o conteúdo sobe e aparece quando entra na tela ---------- */
 /* Só esconde se o JavaScript estiver ativo (classe colocada em index.html): sem JS, tudo aparece normalmente. */

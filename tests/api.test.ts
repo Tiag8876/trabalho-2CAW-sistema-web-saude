@@ -116,7 +116,7 @@ describe.skipIf(!urlLocal)('API com banco local', () => {
   it('mapa do banco: só unidades com localização e a ficha completa de uma delas', async () => {
     const mapa = await request(app).get('/api/unidades/mapa');
     expect(mapa.body.modo).toBe('online');
-    expect(mapa.body.campos).toEqual(['cnes', 'nome', 'lat', 'lon', 'categoria', 'municipio_id']);
+    expect(mapa.body.campos).toEqual(['cnes', 'nome', 'lat', 'lon', 'categoria', 'municipio_id', 'atende_sus']);
     expect(mapa.body.dados.every((p: unknown[]) => typeof p[2] === 'number' && typeof p[3] === 'number')).toBe(true);
     const ficha = await request(app).get(`/api/unidades/${mapa.body.dados[10][0]}`);
     expect(ficha.body.dados.municipio).toBeTruthy();

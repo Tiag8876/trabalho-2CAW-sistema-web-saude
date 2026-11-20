@@ -14,6 +14,7 @@ import { rotaApi } from '../dominio/teste';
 import { useRevelar } from '../ganchos/useRevelar';
 import { formatarData } from '../util/datas';
 import type { Alvo } from '../componentes/MapaUnidades';
+import { useLocalizacao } from '../ganchos/useLocalizacao';
 import resumoEmbutido from '../../data/amostra/cnes_resumo_rj.json';
 
 const MapaUnidades = lazy(() => import('../componentes/MapaUnidades'));
@@ -91,11 +92,42 @@ export function Inicio() {
   }, []);
   const fmt = new Intl.NumberFormat('pt-BR');
 
-  // Município escolhido na busca: o mapa voa até o centro dele.
-  const escolher = (m: { lat: number | null; lon: number | null; nome: string }) => {
-    if (m.lat != null && m.lon != null) setAlvo({ lat: m.lat, lon: m.lon, zoom: 12, rotulo: m.nome });
-    // No celular o mapa fica abaixo da busca: rola até ele. Na tela larga ele já está ao lado.
-    if (window.matchMedia?.('(max-width: 1023px)').matches) document.getElementById('mapa')?.scrollIntoView({ block: 'start' });
+  const local = useLocalizacao();
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [buscandoCep, setBuscandoCep] = useState(false);
+  const irAoMapa = () => {
+  };
+  // Município escolhido na busca: o mapa enquadra o município inteiro, com o contorno do IBGE.
+  const escolher = (m: { id: number; nome: string }) => {
+    setAviso(null);
+    setAlvo({ tipo: 'municipio', id: m.id, nome: m.nome });
+    irAoMapa();
+  };
+  // CEP: a API devolve o ponto (BrasilAPI ou centro do município); o mapa mostra as unidades mais próximas.
+  const buscarCep = async (cep: string) => {
+    setAviso(null);
+    setBuscandoCep(true);
+    try {
+      const r = await fetch(`/api/cep/${cep}`);
+      const d = await r.json();
+      if (!r.ok) return setAviso(d.erro ?? 'Não foi possível consultar esse CEP.');
+      const c = d.dados;
+      if (c.lat == null) return setAviso('Encontramos o CEP, mas não a posição dele. Tente pelo nome do município.');
+      setAlvo({ tipo: 'ponto', lat: c.lat, lon: c.lon, rotulo: `CEP ${cep.slice(0, 5)}-${cep.slice(5)}`, origem: 'cep', aproximado: c.precisao !== 'cep' });
+      irAoMapa();
+    } catch {
+      setAviso('Não foi possível consultar o CEP agora. Tente pelo nome do município.');
+    } finally {
+      setBuscandoCep(false);
+    }
+  };
+  const usarLocalizacao = async () => {
+    setAviso(null);
+    const p = await local.pedir();
+    if (p) {
+      setAlvo({ tipo: 'ponto', lat: p.lat, lon: p.lon, rotulo: 'Você está aqui', origem: 'gps' });
+      irAoMapa();
+    }
   };
 
   return (
@@ -113,8 +145,25 @@ export function Inicio() {
             Diga onde você está e o que precisa. A gente mostra o tipo de unidade certo e onde ela fica, nos {resumo.municipios} municípios do estado.
           </p>
           <div className="mt-7 max-w-xl">
-            <BuscaMunicipio aoEscolher={escolher} rotuloBotao="Buscar" />
-            <p className="mt-2.5 text-sm text-texto-sec">Em breve: busca por CEP e pela sua localização (que fica só no seu aparelho).</p>
+            <BuscaMunicipio aoEscolher={escolher} aoBuscarCep={buscarCep} rotuloBotao={buscandoCep ? 'Buscando...' : 'Buscar'} />
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <button
+                type="button"
+                onClick={usarLocalizacao}
+                disabled={local.estado === 'pedindo'}
+                className="inline-flex min-h-11 items-center gap-2 rounded-campo border-[1.5px] border-texto px-3.5 font-semibold transition-[scale] duration-150 active:scale-[0.97] disabled:opacity-60"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                </svg>
+                {local.estado === 'pedindo' ? 'Localizando...' : 'Usar minha localização'}
+              </button>
+              <span className="text-sm text-texto-sec">Ela fica só no seu aparelho.</span>
+            </div>
+            <p className="mt-2 min-h-5 text-sm text-urgencia-texto" role="status" aria-live="polite">
+              {aviso ?? local.erro ?? ''}
+            </p>
           </div>
           <ul className="mt-6 flex flex-wrap gap-2" aria-label="As cinco portas do SUS">
             {PORTAS.map((p) => (

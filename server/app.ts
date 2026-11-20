@@ -7,6 +7,7 @@ import express from 'express';
 import { bancoConfigurado, consultar } from './db.js';
 import { DATA_AMOSTRA, municipiosAmostra, panoramaAmostra, resumoAmostra, unidadesAmostra, type Municipio } from './amostra.js';
 import { obterPanorama, obterResumo } from './panorama.js';
+import { consultarCep, ErroCep } from './cep.js';
 import { CAMPOS_PONTO, obterPontosMapa, obterUnidade, type FichaUnidade, type PontoMapa } from './unidades.js';
 import { nomeBusca } from '../shared/texto.js';
 
@@ -152,6 +153,48 @@ app.get('/api/panorama', async (req, res) => {
   }
 });
 
+// Contorno oficial (IBGE) de um município, para o mapa enquadrar o município inteiro e desenhar a borda.
+app.get('/api/municipios/:id/contorno', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ erro: 'Código de município inválido' });
+  let modo: Modo = 'offline';
+  let dados: { id: number; nome: string; geometria: unknown } | null = null;
+  try {
+    if (!bancoConfigurado()) throw new Error('sem banco');
+    const [m] = await consultar<{ id: number; nome: string; geometria: unknown }>(
+      `select m.id, m.nome, mm.geometria from municipios m join malhas_municipio mm on mm.municipio_id = m.id where m.id = $1`,
+      [id],
+    );
+    dados = m ?? null;
+    modo = 'online';
+  } catch {
+    const m = (panoramaAmostra.municipios as { id: number; nome: string; geometria: unknown }[]).find((x) => x.id === id);
+    dados = m ? { id: m.id, nome: m.nome, geometria: m.geometria } : null;
+  }
+  if (!dados) return res.status(404).json({ erro: 'Município sem contorno' });
+  cache(res, modo);
+  res.json({ modo, fonte: { nome: 'IBGE (Malhas)', atualizado_em: DATA_AMOSTRA }, dados });
+});
+
+// CEP -> ponto no mapa (BrasilAPI, com ViaCEP de reserva). Só estado do RJ. Nada é gravado.
+app.get('/api/cep/:cep', async (req, res) => {
+  try {
+    const r = await consultarCep(String(req.params.cep));
+    // Sem coordenada do CEP: usa o centro do município (IBGE).
+    if (r.lat == null) {
+      const m = municipiosAmostra.find((x) => x.id === r.municipio_id);
+      r.lat = m?.lat ?? null;
+      r.lon = m?.lon ?? null;
+    }
+    res.set('Cache-Control', 'public, s-maxage=86400');
+    res.json({ fonte: { nome: `${r.fonte} (apoio, não governamental)` }, dados: r });
+  } catch (e) {
+    const status = e instanceof ErroCep ? e.status : 502;
+    res.set('Cache-Control', 'no-store');
+    res.status(status).json({ erro: e instanceof ErroCep ? e.message : 'Não foi possível consultar o CEP agora.' });
+  }
+});
+
 // Todas as unidades com localização, no formato compacto [cnes, nome, lat, lon, categoria, município] (mapa).
 app.get('/api/unidades/mapa', async (req, res) => {
   const teste = incluirTeste(req);
@@ -169,7 +212,7 @@ app.get('/api/unidades/mapa', async (req, res) => {
   } catch {
     const dados: PontoMapa[] = (unidadesAmostra.dados as FichaUnidade[])
       .filter((u) => u.lat != null && u.lon != null)
-      .map((u) => [u.cnes, u.nome, u.lat!, u.lon!, u.categoria, 0]);
+      .map((u) => [u.cnes, u.nome, u.lat!, u.lon!, u.categoria, 0, u.atende_sus ? 1 : 0]);
     cache(res, 'offline');
     res.json({ modo: 'offline', fonte: { nome: 'CNES/Ministério da Saúde', atualizado_em: unidadesAmostra.atualizado_em }, contem_dados_teste: false, campos: CAMPOS_PONTO, dados });
   }

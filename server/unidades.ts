@@ -7,19 +7,20 @@ import { consultar } from './db.js';
 // Categoria do app: maternidade é a regra derivada (hospital com centro obstétrico ou "maternidade" no nome).
 const CATEGORIA_SQL = `case when u.eh_maternidade then 'maternidade' else t.categoria end`;
 
-export const CAMPOS_PONTO = ['cnes', 'nome', 'lat', 'lon', 'categoria', 'municipio_id'] as const;
-export type PontoMapa = [string, string, number, number, string, number];
+export const CAMPOS_PONTO = ['cnes', 'nome', 'lat', 'lon', 'categoria', 'municipio_id', 'atende_sus'] as const;
+/** atende_sus: 1 = declara atendimento ambulatorial pelo SUS no CNES, 0 = não. */
+export type PontoMapa = [string, string, number, number, string, number, 0 | 1];
 
 export async function obterPontosMapa(incluirTeste: boolean): Promise<PontoMapa[]> {
-  const linhas = await consultar<{ cnes: string; nome: string; lat: number; lon: number; categoria: string; municipio_id: number }>(
-    `select u.cnes, u.nome, round(u.lat::numeric, 5)::float as lat, round(u.lon::numeric, 5)::float as lon,
+  const linhas = await consultar<{ cnes: string; nome: string; lat: number; lon: number; categoria: string; municipio_id: number; atende_sus: boolean }>(
+    `select u.cnes, u.nome, u.atende_sus, round(u.lat::numeric, 5)::float as lat, round(u.lon::numeric, 5)::float as lon,
             ${CATEGORIA_SQL} as categoria, u.municipio_id
      from unidades u join tipos_unidade t on t.id = u.tipo_id
      where u.tem_localizacao and (u.is_teste = false or $1)
      order by u.cnes`,
     [incluirTeste],
   );
-  return linhas.map((l) => [l.cnes, l.nome, l.lat, l.lon, l.categoria, l.municipio_id]);
+  return linhas.map((l) => [l.cnes, l.nome, l.lat, l.lon, l.categoria, l.municipio_id, l.atende_sus ? 1 : 0]);
 }
 
 export type FichaUnidade = {
