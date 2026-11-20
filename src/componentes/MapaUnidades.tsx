@@ -37,6 +37,7 @@ type Ficha = {
   lat: number | null;
   lon: number | null;
   atende_sus: boolean;
+  natureza_publica: boolean;
   st_ambulatorial: boolean;
   st_hospitalar: boolean;
   st_centro_cirurgico: boolean;
@@ -290,7 +291,7 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
   const turno = turnoLegivel(ficha.turno);
   const rota = ficha.lat && ficha.lon ? `https://www.google.com/maps/dir/?api=1&destination=${ficha.lat},${ficha.lon}` : null;
   const servicos = [
-    ficha.atende_sus && 'Atende pelo SUS',
+    ficha.natureza_publica ? 'Unidade pública' : 'Conveniada: atende pelo SUS',
     ficha.st_ambulatorial && 'Consultas (ambulatório)',
     ficha.st_hospitalar && 'Internação',
     ficha.st_centro_cirurgico && 'Centro cirúrgico',
@@ -394,8 +395,6 @@ export default function MapaUnidades({ alvo }: Props) {
   const [origem, setOrigem] = useState<Origem | null>(null);
   const [municipioId, setMunicipioId] = useState<number | null>(null);
   const [cheia, setCheia] = useState(false);
-  // Guia do SUS: por padrão mostra só quem declara atendimento pelo SUS; dá para ver todas.
-  const [soSus, setSoSus] = useState(true);
   const local = useLocalizacao();
 
   useEffect(() => {
@@ -446,7 +445,8 @@ export default function MapaUnidades({ alvo }: Props) {
     return () => controle.abort();
   }, [escolhida]);
 
-  const base = useMemo(() => (resp ? (soSus ? resp.dados.filter((p) => p[6] === 1) : resp.dados) : []), [resp, soSus]);
+  // A base já só tem a rede do SUS (a carga descarta privados sem atendimento SUS).
+  const base = useMemo(() => resp?.dados ?? [], [resp]);
   const visiveisPorFiltro = useMemo(() => base.filter((p) => filtro[p[4]]), [base, filtro]);
   const contagem = useMemo(() => {
     const c: Partial<Record<Categoria, number>> = {};
@@ -514,16 +514,6 @@ export default function MapaUnidades({ alvo }: Props) {
         {!cheia && <span className="fita -top-3 left-10 z-[500]" aria-hidden="true" />}
         {/* Filtros: tocar liga e desliga cada tipo no mapa. No celular correm numa linha só (rolagem lateral). */}
         <div className="-mx-1 flex gap-1 overflow-x-auto border-b border-dashed border-borda px-1 pb-2 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Tipos de unidade no mapa">
-          <button
-            type="button"
-            aria-pressed={soSus}
-            onClick={() => setSoSus((v) => !v)}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-3 text-sm font-bold transition-[scale] duration-150 active:scale-[0.96] ${
-              soSus ? 'border-verde bg-verde-claro text-verde-texto' : 'border-borda text-texto-sec'
-            }`}
-          >
-            {soSus ? '✓ Só quem atende SUS' : 'Mostrando todas'}
-          </button>
           {ORDEM_CATEGORIAS.map((c) => (
             <button
               key={c}

@@ -37,18 +37,18 @@ describe('API sem banco (plano B)', () => {
   it('GET /api/resumo e /api/panorama usam as amostras reais (plano B)', async () => {
     const resumo = await request(app).get('/api/resumo');
     expect(resumo.body.modo).toBe('offline');
-    expect(resumo.body.total).toBeGreaterThan(4000);
+    expect(resumo.body.total).toBeGreaterThan(2900);
     expect(resumo.body.fonte.atualizado_em).toBe('2026-11-18');
     const panorama = await request(app).get('/api/panorama');
     expect(panorama.body.modo).toBe('offline');
     expect(panorama.body.municipios).toHaveLength(92);
-    expect(panorama.body.pontos.length).toBeGreaterThan(4000);
+    expect(panorama.body.pontos.length).toBeGreaterThan(2900);
   });
 
   it('mapa e ficha das unidades funcionam pelas amostras (plano B)', async () => {
     const mapa = await request(app).get('/api/unidades/mapa');
     expect(mapa.body.modo).toBe('offline');
-    expect(mapa.body.dados.length).toBeGreaterThan(4000);
+    expect(mapa.body.dados.length).toBeGreaterThan(2900);
     const cnes = mapa.body.dados[0][0];
     const ficha = await request(app).get(`/api/unidades/${cnes}`);
     expect(ficha.status).toBe(200);
@@ -120,6 +120,9 @@ describe.skipIf(!urlLocal)('API com banco local', () => {
     expect(mapa.body.dados.every((p: unknown[]) => typeof p[2] === 'number' && typeof p[3] === 'number')).toBe(true);
     const ficha = await request(app).get(`/api/unidades/${mapa.body.dados[10][0]}`);
     expect(ficha.body.dados.municipio).toBeTruthy();
+    // Só rede do SUS: nenhuma unidade privada sem atendimento SUS no banco.
+    const { rows } = await (await import('../server/db.js')).obterPool().query('select count(*)::int n from unidades where not is_teste and not natureza_publica and not atende_sus');
+    expect(rows[0].n).toBe(0);
     expect(Object.keys(ficha.body.dados)).not.toContain('razao_social');
     const naoExiste = await request(app).get('/api/unidades/0000000');
     expect(naoExiste.status).toBe(404);
@@ -128,7 +131,7 @@ describe.skipIf(!urlLocal)('API com banco local', () => {
   it('fontes trazem a carga do CNES com a data do arquivo', async () => {
     const r = await request(app).get('/api/fontes');
     const cnes = r.body.dados.find((d: { fonte: string }) => d.fonte === 'cnes');
-    expect(cnes.linhas_gravadas).toBeGreaterThan(4000);
+    expect(cnes.linhas_gravadas).toBeGreaterThan(2900);
     expect(cnes.arquivo_modificado_em).toBeTruthy();
   });
 });

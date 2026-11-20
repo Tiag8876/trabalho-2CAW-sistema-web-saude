@@ -71,6 +71,7 @@ let lidas = 0;
 let doRj = 0;
 let semCoordenadas = 0;
 let semMunicipio = 0;
+let foraDoSus = 0;
 
 // 3) Ler e filtrar linha a linha.
 const parser = (await abrirCsv()).pipe(parse({ delimiter: ';', columns: true, relax_quotes: true, relax_column_count: true }));
@@ -81,6 +82,14 @@ for await (const r of parser as AsyncIterable<Record<string, string>>) {
   if ((r.CO_MOTIVO_DESAB ?? '').trim()) continue; // desativado
   const tipo = (r.TP_UNIDADE ?? '').trim();
   if (!categoriaDoTipo(tipo)) continue; // fora dos tipos de interesse (inclui consultórios em nome de pessoa)
+  // Só a rede do SUS: unidade pública (natureza jurídica 1xxx) ou privada/filantrópica que declara atender pelo SUS.
+  // Estabelecimento privado sem atendimento SUS fica de fora da base.
+  const publica = naturezaPublica(r.CO_NATUREZA_JUR ?? '');
+  const atendeSus = (r.CO_AMBULATORIAL_SUS ?? '').trim() === 'SIM';
+  if (!publica && !atendeSus) {
+    foraDoSus++;
+    continue;
+  }
   const municipioId = muni7.get((r.CO_IBGE ?? '').trim());
   if (!municipioId) {
     semMunicipio++;
@@ -172,5 +181,5 @@ try {
 
 console.log(
   `CNES: ${lidas} linhas lidas, ${doRj} do RJ, ${linhas.length} unidades gravadas, ` +
-    `${semCoordenadas} sem localização no mapa, ${semMunicipio} sem município. Arquivo de ${modificadoEm?.toISOString() ?? '?'}`,
+    `${foraDoSus} privadas sem SUS descartadas, ${semCoordenadas} sem localização no mapa, ${semMunicipio} sem município. Arquivo de ${modificadoEm?.toISOString() ?? '?'}`,
 );

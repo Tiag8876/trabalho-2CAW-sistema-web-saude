@@ -113,3 +113,8 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
 **O que foi feito:** botão de tela cheia (Esc sai); "Usar minha localização" (permissão do navegador; a posição fica só no aparelho) e CEP no mesmo campo de busca (`/api/cep/:cep`: BrasilAPI, com ViaCEP de reserva; só RJ; nada gravado), ambos com a lista "Mais perto", distância em linha reta e marcador de origem; município escolhido desenha o contorno do IBGE (`/api/municipios/:id/contorno`) e enquadra o município todo; ficha mais compacta no celular; filtro "Só quem atende SUS" ligado por padrão (a unidade mais próxima estava saindo uma clínica privada).
 
 **Correções:** o mapa aparecia por cima da abertura e do cabeçalho (camadas do Leaflet com z-index alto; resolvido com `isolate` no bloco do mapa); a BrasilAPI responde 400 para CEP inexistente (tratado como "não encontramos"); nomes longos na lista "Mais perto" alargavam a página no celular; os botões do mapa viraram só ícone no celular.
+
+## 10. Só rede do SUS (20/11/2026)
+**Pedido:** "Está aparecendo hospitais particulares também. Nosso site deve ser alimentado apenas com as APIs da documentação, que são de saúde pública."
+
+**O que aconteceu:** a fonte sempre foi o CNES (da documentação), mas o CNES cadastra também estabelecimentos privados, e o mapa tinha a opção "Mostrando todas". **Correção:** a carga passou a descartar privados sem atendimento SUS (1.088); ficam 3.038 unidades: 2.893 públicas e 145 conveniadas que declaram atender pelo SUS (marcadas na ficha como "Conveniada: atende pelo SUS"). O botão "Mostrando todas" foi removido e as amostras do plano B foram geradas de novo. Também: a rodinha do mouse sobre o mapa passou a dar zoom em vez de rolar a página.
