@@ -54,3 +54,10 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
 - Nova tabela `contagens_carga` para guardar o histórico pedido no Bloco Comum (a carga real do CNES grava uma contagem por município e categoria).
 - Na primeira versão do seed, o município "Lotado" ficava sem bairros e 46 das 66 unidades saíam sem bairro; a ordem de distribuição foi corrigida (agora 11, de propósito).
 - O plano falava em 50 unidades e 30 bairros; o resultado final é 66 unidades (para caber o caso "valor muito alto" sem esvaziar os outros municípios) e 28 bairros.
+- Revisão automática do diff (`/code-review`, nível medium) achou 6 problemas, todos corrigidos antes do commit:
+  1. existem 39 CNES reais começando com 99, então os códigos de teste 99xxxxx podiam colidir com um real e derrubar a carga; agora os de teste começam com a letra T (todo CNES real é só número, conferido no arquivo do Brasil inteiro);
+  2. o histórico de teste dependia da ordem em que o Postgres devolvia as linhas; ganhou `order by`, e o teste de idempotência passou a comparar também os valores do histórico;
+  3. o seed falhava num banco sem a carga do CNES (faltavam os tipos de unidade); agora ele mesmo grava os tipos oficiais (`scripts/lib/tipos.ts`);
+  4. os testes que apagam dados só rodam contra banco de localhost, nunca contra o Neon;
+  5. com `?teste=1`, a API passou a informar uma `fonte_teste` própria, para não atribuir dado inventado ao IBGE;
+  6. o README dizia que os códigos de teste estavam "fora da faixa real", o que era falso; texto corrigido.
