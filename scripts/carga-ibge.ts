@@ -6,6 +6,7 @@ import './lib/env.js';
 import { readFileSync } from 'node:fs';
 import { obterPool, fecharPool } from '../server/db.js';
 import { nomeBusca } from './lib/normalizar.js';
+import { DATA_AMOSTRA } from '../server/amostra.js';
 
 const BASE = 'https://servicodados.ibge.gov.br/api';
 const FONTES = {
@@ -62,9 +63,15 @@ const pool = obterPool();
 const cliente = await pool.connect();
 try {
   await cliente.query('begin');
+  // Na carga offline a data registrada é a da coleta da amostra, não a de hoje: é o dado que a tela vai mostrar.
   const { rows } = await cliente.query<{ id: number }>(
-    'insert into cargas (fonte, url, linhas_lidas) values ($1, $2, $3) returning id',
-    [offline ? 'ibge (amostra offline)' : 'ibge', FONTES.municipios.url, municipios.length],
+    'insert into cargas (fonte, url, coletado_em, linhas_lidas) values ($1, $2, $3, $4) returning id',
+    [
+      'ibge',
+      offline ? `data/amostra/${FONTES.municipios.amostra}` : FONTES.municipios.url,
+      offline ? `${DATA_AMOSTRA}T12:00:00Z` : new Date(),
+      municipios.length,
+    ],
   );
   const cargaId = rows[0].id;
   let gravados = 0;

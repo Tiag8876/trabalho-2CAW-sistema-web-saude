@@ -17,7 +17,10 @@ export function obterPool(): pg.Pool {
       connectionString: url,
       ssl: local ? false : { rejectUnauthorized: true },
       max: 5,
-      connectionTimeoutMillis: 8000,
+      // Se o banco não responder em 4 s, a rota desiste e cai no plano B (o Neon acorda em ~1 s).
+      connectionTimeoutMillis: 4000,
+      // Nenhuma consulta da API deve passar de 5 s.
+      statement_timeout: 5000,
     });
   }
   return pool;

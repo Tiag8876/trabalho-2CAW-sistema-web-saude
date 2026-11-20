@@ -1,17 +1,9 @@
 // Funções puras usadas pela carga: limpam textos e aplicam as regras de classificação.
 // Ficam separadas do script para poderem ser testadas sem banco (tests/normalizar.test.ts).
 
-/** Minúsculas, sem acento e com espaços simples. Usado nas colunas nome_busca. */
-export function nomeBusca(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/�/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+import { nomeBusca } from '../../shared/texto.js';
+
+export { nomeBusca };
 
 const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'na', 'no', 'a', 'o']);
 const SIGLAS = new Set(['UBS', 'UPA', 'CAPS', 'CMS', 'ESF', 'SMS', 'HU', 'II', 'III', 'IV', 'VI', 'AD', 'IJ', 'SUS', 'RJ', 'CF', 'PAM', 'CER', 'UTI', 'SPA', 'HGNI', 'INCA', 'INTO', 'IFF']);

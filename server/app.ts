@@ -3,7 +3,8 @@
 // Regra geral: tenta o banco; se ele não estiver configurado ou falhar, responde com a amostra real (modo offline).
 import express from 'express';
 import { bancoConfigurado, consultar } from './db.js';
-import { DATA_AMOSTRA, municipiosAmostra, paraBusca, type Municipio } from './amostra.js';
+import { DATA_AMOSTRA, municipiosAmostra, type Municipio } from './amostra.js';
+import { nomeBusca } from '../shared/texto.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -32,7 +33,7 @@ app.get('/api/saude', async (_req, res) => {
 
 // Lista ou busca municípios do RJ. ?q=nite -> Niterói. Sem q, devolve os 92.
 app.get('/api/municipios', async (req, res) => {
-  const q = paraBusca(String(req.query.q ?? '')).slice(0, 60);
+  const q = nomeBusca(String(req.query.q ?? '')).slice(0, 60);
   let modo: Modo = 'offline';
   let dados: Municipio[];
   let atualizadoEm = DATA_AMOSTRA;
@@ -51,8 +52,8 @@ app.get('/api/municipios', async (req, res) => {
     modo = 'online';
   } catch {
     dados = municipiosAmostra
-      .filter((m) => paraBusca(m.nome).includes(q))
-      .sort((a, b) => Number(paraBusca(b.nome).startsWith(q)) - Number(paraBusca(a.nome).startsWith(q)) || a.nome.localeCompare(b.nome, 'pt-BR'));
+      .filter((m) => nomeBusca(m.nome).includes(q))
+      .sort((a, b) => Number(nomeBusca(b.nome).startsWith(q)) - Number(nomeBusca(a.nome).startsWith(q)) || a.nome.localeCompare(b.nome, 'pt-BR'));
   }
   cache(res, modo);
   res.json({ modo, fonte: { nome: 'IBGE (Localidades, Malhas e Censo 2022)', atualizado_em: atualizadoEm }, dados });
