@@ -61,3 +61,13 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
   4. os testes que apagam dados só rodam contra banco de localhost, nunca contra o Neon;
   5. com `?teste=1`, a API passou a informar uma `fonte_teste` própria, para não atribuir dado inventado ao IBGE;
   6. o README dizia que os códigos de teste estavam "fora da faixa real", o que era falso; texto corrigido.
+
+## 5. Etapa 4 – identidade visual, design system, mascote e animações base (20/11/2026)
+**Pedido:** "Ok" (seguir para a etapa 4).
+
+**O que foi feito / correções:**
+- Logotipo, mascote Norte (5 estados), tokens de cor/tipografia/espaço/raio, tema claro e escuro, componentes base, abertura animada e loading, páginas Início, Sobre os dados (versão inicial), Design system e página não encontrada.
+- O cálculo de contraste achou um par abaixo do AA (verde sobre verde-claro, 4,31); o verde usado em texto foi escurecido para `#186E4F`.
+- O axe (verificador de acessibilidade) apontou 4 problemas, corrigidos: rótulo do botão "Ligar 192" diferente do texto visível, selo e fonte fora de regiões da página, tabela com rolagem sem foco de teclado e página 404 sem h1.
+- Revendo as capturas de tela: a tabela de contraste mostrava "NaN" porque o CSS compactado usa `#fff` (forma curta) e a função só entendia 6 dígitos; os braços do Norte sumiam no tema escuro. Os dois foram corrigidos e cobertos por teste.
+- Medido: JavaScript inicial de 79 KB comprimido (orçamento: 110 KB).

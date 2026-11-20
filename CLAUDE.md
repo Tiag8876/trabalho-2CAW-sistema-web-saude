@@ -72,3 +72,9 @@ Bussolinha redonda com rosto, agulha âmbar como topete, SVG com partes animáve
 - Ordem da carga: `npm run db:migrar` → `npm run carga:ibge` → `npm run carga:cnes -- --baixar`. Dados de teste: `npm run seed:teste` / `npm run seed:limpar`.
 - Regra de busca única em `shared/texto.ts` (`nomeBusca`): usar sempre essa, no back e no front.
 - Os testes que usam o banco local rodam um arquivo por vez (`vitest.config.ts`).
+
+## Onde está o design system (etapa 4)
+- Tokens em `src/index.css` (variáveis `--c-*`, trocadas por `[data-tema='escuro']`); variante Tailwind `escuro:`. Nunca usar cor fixa em texto: usar os tokens (`text-texto`, `text-azul-texto`, `bg-superficie`...). `tests/design.test.ts` falha se um par de cor sair do AA.
+- Componentes em `src/componentes/` (Logo, Norte, Botao, Chip, Cartao, IconeCategoria, Carregando, Esqueleto, Estados, FaixaUrgencia, Avisos, Abertura, Layout). Categorias e formas dos pins em `src/dominio/categorias.ts`.
+- Animações base são CSS puro (`src/index.css`); Motion entra só nas etapas seguintes, carregado sob demanda.
+- Vitrine em `/design` (lazy). Verificação visual: build + `vite preview` + Playwright com axe-core (não usar `networkidle` no modo dev do Vite).

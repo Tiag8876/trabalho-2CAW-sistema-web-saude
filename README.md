@@ -13,6 +13,10 @@ npm test
 npm run build
 ```
 
+## Identidade visual e design system
+
+Logotipo próprio (rosa dos ventos de 8 pontas com agulha âmbar, desenhada em código), paleta azul e verde com contraste AA conferido por teste automático nos dois temas, fontes Sora e Inter servidas pelo próprio site, mascote "Norte" com 5 estados e animações em CSS que respeitam "reduzir movimento". Tudo pode ser visto na página `/design` do app.
+
 ## Banco e carga dos dados
 
 ```bash
