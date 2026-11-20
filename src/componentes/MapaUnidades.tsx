@@ -570,7 +570,7 @@ export default function MapaUnidades({ alvo }: Props) {
             boundsOptions={{ padding: [8, 8] }}
             minZoom={7}
             maxZoom={18}
-            scrollWheelZoom={cheia}
+            scrollWheelZoom // com o mouse sobre o mapa, a rodinha aproxima e afasta (não rola a página)
             zoomAnimation={!prefereMenosMovimento()}
             className={`mapa-papel w-full ${cheia ? 'h-full' : 'h-[420px] sm:h-[520px]'}`}
             attributionControl
