@@ -11,8 +11,8 @@ import { pipeline } from 'node:stream/promises';
 import yauzl from 'yauzl';
 import { parse } from 'csv-parse';
 import { obterPool, fecharPool } from '../server/db.js';
+import { garantirTiposReais } from './lib/tipos.js';
 import {
-  CATEGORIA_POR_TIPO,
   categoriaDoTipo,
   coordenada,
   ehMaternidade,
@@ -64,12 +64,6 @@ const pool = obterPool();
 const municipios = await pool.query<{ id: number }>('select id from municipios where is_teste = false');
 if (municipios.rowCount === 0) throw new Error('Rode antes: npm run carga:ibge');
 const muni7 = new Map(municipios.rows.map((m) => [String(m.id).slice(0, 6), m.id]));
-
-// Descrições oficiais dos tipos (amostra real da API do CNES em data/amostra/).
-const tiposApi: { codigo_tipo_unidade: number; descricao_tipo_unidade: string }[] = JSON.parse(
-  readFileSync('data/amostra/cnes_api_tipounidades.json', 'utf8'),
-).tipos_unidade;
-const descricaoTipo = new Map(tiposApi.map((t) => [String(t.codigo_tipo_unidade), t.descricao_tipo_unidade]));
 
 type Linha = unknown[];
 const linhas: Linha[] = [];
@@ -131,13 +125,7 @@ const COLUNAS = [
 const cliente = await pool.connect();
 try {
   await cliente.query('begin');
-  for (const [id, categoria] of Object.entries(CATEGORIA_POR_TIPO)) {
-    await cliente.query(
-      `insert into tipos_unidade (id, descricao, categoria) values ($1, $2, $3)
-       on conflict (id) do update set descricao = excluded.descricao, categoria = excluded.categoria`,
-      [Number(id), descricaoTipo.get(id) ?? `Tipo ${id}`, categoria],
-    );
-  }
+  await garantirTiposReais(cliente);
   const { rows } = await cliente.query<{ id: number }>(
     `insert into cargas (fonte, url, arquivo_modificado_em, linhas_lidas, linhas_gravadas, sem_coordenadas)
      values ('cnes', $1, $2, $3, $4, $5) returning id`,
@@ -158,6 +146,21 @@ try {
     });
     await cliente.query(`insert into unidades (${COLUNAS.join(',')}, carga_id) values ${valores.join(',')}`, params);
   }
+  // Histórico: quantas unidades cada município tem em cada categoria nesta carga (inclusive zero).
+  // Maternidade é contada à parte porque é uma regra derivada (também conta como hospital).
+  await cliente.query(
+    `insert into contagens_carga (carga_id, municipio_id, categoria, quantidade)
+     select $1, m.id, c.categoria,
+            count(u.id) filter (where (c.categoria = 'maternidade' and u.eh_maternidade)
+                                   or (c.categoria <> 'maternidade' and t.categoria = c.categoria))
+     from municipios m
+     cross join (values ('ubs'), ('upa'), ('hospital'), ('caps'), ('policlinica'), ('maternidade')) as c(categoria)
+     left join unidades u on u.municipio_id = m.id and u.is_teste = false
+     left join tipos_unidade t on t.id = u.tipo_id
+     where m.is_teste = false
+     group by m.id, c.categoria`,
+    [cargaId],
+  );
   await cliente.query('commit');
 } catch (e) {
   await cliente.query('rollback');

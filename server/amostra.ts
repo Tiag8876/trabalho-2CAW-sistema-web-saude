@@ -7,7 +7,14 @@ import censo from '../data/amostra/ibge_populacao_censo2022_rj.json' with { type
 /** Dia em que as amostras foram coletadas (ver data/amostra/README.md). */
 export const DATA_AMOSTRA = '2026-11-18';
 
-export type Municipio = { id: number; nome: string; lat: number | null; lon: number | null; populacao: number | null };
+export type Municipio = {
+  id: number;
+  nome: string;
+  lat: number | null;
+  lon: number | null;
+  populacao: number | null;
+  is_teste: boolean;
+};
 
 const centroPor = new Map(centroides.map((c) => [Number(c.id), c.centroide]));
 const popPor = new Map(censo[0].resultados[0].series.map((s) => [Number(s.localidade.id), Number(s.serie['2022'])]));
@@ -18,4 +25,5 @@ export const municipiosAmostra: Municipio[] = municipiosIbge.map((m) => ({
   lat: centroPor.get(m.id)?.latitude ?? null,
   lon: centroPor.get(m.id)?.longitude ?? null,
   populacao: popPor.get(m.id) ?? null,
+  is_teste: false, // amostra é dado real
 }));

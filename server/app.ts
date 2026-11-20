@@ -1,6 +1,8 @@
 // Aplicação Express com as rotas da /api. É usada tanto pela Vercel (api/index.ts)
 // quanto pelo servidor local de desenvolvimento (server/dev.ts).
 // Regra geral: tenta o banco; se ele não estiver configurado ou falhar, responde com a amostra real (modo offline).
+// Dados de teste (is_teste = true) ficam de fora, a não ser que a chamada peça ?teste=1. Nesse caso a resposta
+// traz contem_dados_teste: true e o front mostra o aviso "Dados de teste, não são reais".
 import express from 'express';
 import { bancoConfigurado, consultar } from './db.js';
 import { DATA_AMOSTRA, municipiosAmostra, type Municipio } from './amostra.js';
@@ -10,6 +12,11 @@ export const app = express();
 app.disable('x-powered-by');
 
 type Modo = 'online' | 'offline';
+
+/** A chamada pediu para incluir os dados de teste? (?teste=1) */
+function incluirTeste(req: express.Request): boolean {
+  return req.query.teste === '1';
+}
 
 // Cache na CDN da Vercel: os dados só mudam quando rodamos uma carga nova.
 function cache(res: express.Response, modo: Modo) {
@@ -37,18 +44,25 @@ app.get('/api/municipios', async (req, res) => {
   let modo: Modo = 'offline';
   let dados: Municipio[];
   let atualizadoEm = DATA_AMOSTRA;
+  let dataTeste: string | null = null;
   try {
     if (!bancoConfigurado()) throw new Error('sem banco');
     dados = await consultar<Municipio>(
-      `select id, nome, lat, lon, populacao from municipios
-       where nome_busca like $1
+      `select id, nome, lat, lon, populacao, is_teste from municipios
+       where nome_busca like $1 and (is_teste = false or $3)
        order by (nome_busca like $2) desc, nome`,
-      [`%${q}%`, `${q}%`],
+      [`%${q}%`, `${q}%`, incluirTeste(req)],
     );
     const [carga] = await consultar<{ data: string }>(
-      `select to_char(max(coletado_em), 'YYYY-MM-DD') as data from cargas where fonte like 'ibge%'`,
+      `select to_char(max(coletado_em), 'YYYY-MM-DD') as data from cargas where fonte = 'ibge' and is_teste = false`,
     );
     atualizadoEm = carga?.data ?? atualizadoEm;
+    if (dados.some((m) => m.is_teste)) {
+      const [teste] = await consultar<{ data: string }>(
+        `select to_char(max(coletado_em), 'YYYY-MM-DD') as data from cargas where is_teste = true`,
+      );
+      dataTeste = teste?.data ?? null;
+    }
     modo = 'online';
   } catch {
     dados = municipiosAmostra
@@ -56,23 +70,33 @@ app.get('/api/municipios', async (req, res) => {
       .sort((a, b) => Number(nomeBusca(b.nome).startsWith(q)) - Number(nomeBusca(a.nome).startsWith(q)) || a.nome.localeCompare(b.nome, 'pt-BR'));
   }
   cache(res, modo);
-  res.json({ modo, fonte: { nome: 'IBGE (Localidades, Malhas e Censo 2022)', atualizado_em: atualizadoEm }, dados });
+  res.json({
+    modo,
+    fonte: { nome: 'IBGE (Localidades, Malhas e Censo 2022)', atualizado_em: atualizadoEm },
+    contem_dados_teste: dados.some((m) => m.is_teste),
+    // Quando há linhas de teste, a fonte delas também é informada, para a tela não atribuir dado inventado ao IBGE.
+    ...(dataTeste && { fonte_teste: { nome: 'Dados de teste, não são reais (scripts/seed-teste.ts)', atualizado_em: dataTeste } }),
+    dados,
+  });
 });
 
 // Data da última carga de cada fonte (usada no rodapé "Fonte: ..., atualizado em ..." e em "Sobre os dados").
-app.get('/api/fontes', async (_req, res) => {
+app.get('/api/fontes', async (req, res) => {
   try {
     if (!bancoConfigurado()) throw new Error('sem banco');
-    const dados = await consultar(
-      `select distinct on (fonte) fonte, url, arquivo_modificado_em, coletado_em, linhas_lidas, linhas_gravadas, sem_coordenadas
-       from cargas where is_teste = false order by fonte, coletado_em desc`,
+    const dados = await consultar<{ is_teste: boolean }>(
+      `select distinct on (fonte) fonte, url, arquivo_modificado_em, coletado_em, linhas_lidas, linhas_gravadas,
+              sem_coordenadas, is_teste
+       from cargas where is_teste = false or $1 order by fonte, coletado_em desc`,
+      [incluirTeste(req)],
     );
     cache(res, 'online');
-    res.json({ modo: 'online', dados });
+    res.json({ modo: 'online', contem_dados_teste: dados.some((d) => d.is_teste), dados });
   } catch {
     cache(res, 'offline');
     res.json({
       modo: 'offline',
+      contem_dados_teste: false,
       dados: [
         { fonte: 'ibge', coletado_em: DATA_AMOSTRA },
         { fonte: 'cnes', arquivo_modificado_em: DATA_AMOSTRA, coletado_em: DATA_AMOSTRA },
