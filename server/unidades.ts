@@ -1,0 +1,61 @@
+// Consultas das unidades para o mapa de verdade (Leaflet):
+// - obterPontosMapa: todas as unidades com localização, só o necessário para desenhar (leve);
+// - obterUnidade: a ficha completa de uma unidade, buscada quando a pessoa clica nela.
+// Usadas pela API e pelo gerador das amostras do plano B (mesmo formato nos dois).
+import { consultar } from './db.js';
+
+// Categoria do app: maternidade é a regra derivada (hospital com centro obstétrico ou "maternidade" no nome).
+const CATEGORIA_SQL = `case when u.eh_maternidade then 'maternidade' else t.categoria end`;
+
+export const CAMPOS_PONTO = ['cnes', 'nome', 'lat', 'lon', 'categoria', 'municipio_id'] as const;
+export type PontoMapa = [string, string, number, number, string, number];
+
+export async function obterPontosMapa(incluirTeste: boolean): Promise<PontoMapa[]> {
+  const linhas = await consultar<{ cnes: string; nome: string; lat: number; lon: number; categoria: string; municipio_id: number }>(
+    `select u.cnes, u.nome, round(u.lat::numeric, 5)::float as lat, round(u.lon::numeric, 5)::float as lon,
+            ${CATEGORIA_SQL} as categoria, u.municipio_id
+     from unidades u join tipos_unidade t on t.id = u.tipo_id
+     where u.tem_localizacao and (u.is_teste = false or $1)
+     order by u.cnes`,
+    [incluirTeste],
+  );
+  return linhas.map((l) => [l.cnes, l.nome, l.lat, l.lon, l.categoria, l.municipio_id]);
+}
+
+export type FichaUnidade = {
+  cnes: string;
+  nome: string;
+  categoria: string;
+  tipo: string;
+  municipio: string;
+  logradouro: string | null;
+  numero: string | null;
+  bairro: string | null;
+  cep: string | null;
+  telefone: string | null;
+  turno: string | null;
+  lat: number | null;
+  lon: number | null;
+  atende_sus: boolean;
+  st_ambulatorial: boolean;
+  st_hospitalar: boolean;
+  st_centro_cirurgico: boolean;
+  st_centro_obstetrico: boolean;
+  st_neonatal: boolean;
+  is_teste: boolean;
+};
+
+const SELECT_FICHA = `select u.cnes, u.nome, ${CATEGORIA_SQL} as categoria, t.descricao as tipo, m.nome as municipio,
+        u.logradouro, u.numero, u.bairro, u.cep, u.telefone, u.turno, u.lat, u.lon, u.atende_sus,
+        u.st_ambulatorial, u.st_hospitalar, u.st_centro_cirurgico, u.st_centro_obstetrico, u.st_neonatal, u.is_teste
+   from unidades u join tipos_unidade t on t.id = u.tipo_id join municipios m on m.id = u.municipio_id`;
+
+export async function obterUnidade(cnes: string, incluirTeste: boolean): Promise<FichaUnidade | null> {
+  const [u] = await consultar<FichaUnidade>(`${SELECT_FICHA} where u.cnes = $1 and (u.is_teste = false or $2)`, [cnes, incluirTeste]);
+  return u ?? null;
+}
+
+/** Todas as fichas reais (só para gerar a amostra do plano B). */
+export async function obterTodasFichas(): Promise<FichaUnidade[]> {
+  return consultar<FichaUnidade>(`${SELECT_FICHA} where u.is_teste = false order by u.cnes`);
+}

@@ -5,6 +5,7 @@ import './lib/env.js';
 import { writeFileSync } from 'node:fs';
 import { fecharPool, consultar } from '../server/db.js';
 import { obterPanorama, obterResumo } from '../server/panorama.js';
+import { obterTodasFichas } from '../server/unidades.js';
 
 const [carga] = await consultar<{ data: string }>(
   `select to_char(arquivo_modificado_em at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as data
@@ -20,5 +21,8 @@ const panorama = await obterPanorama(false);
 const cabecalho = { fonte: 'CNES (dadosabertos.saude.gov.br) e IBGE, gerado do banco por scripts/gerar-amostras.ts', atualizado_em: carga.data };
 writeFileSync('data/amostra/cnes_resumo_rj.json', JSON.stringify({ ...cabecalho, ...resumo }, null, 1));
 writeFileSync('data/amostra/panorama_rj.json', JSON.stringify({ ...cabecalho, ...panorama }));
-console.log(`Amostras geradas: resumo (${resumo.total} unidades) e panorama (${panorama.municipios.length} municípios, ${panorama.pontos.length} pontos). Dados de ${carga.data}.`);
+// Fichas das unidades (dados públicos dos estabelecimentos, sem razão social, CNPJ nem e-mail).
+const fichas = await obterTodasFichas();
+writeFileSync('data/amostra/unidades_rj.json', JSON.stringify({ ...cabecalho, dados: fichas }));
+console.log(`Amostras geradas: resumo (${resumo.total} unidades), panorama (${panorama.municipios.length} municípios, ${panorama.pontos.length} pontos) e ${fichas.length} fichas. Dados de ${carga.data}.`);
 await fecharPool();

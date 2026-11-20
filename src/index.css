@@ -197,6 +197,24 @@
   }
 }
 
+/* ---------- Mapa de verdade (Leaflet) no estilo papel ---------- */
+/* Os blocos do OpenStreetMap ganham um tom de papel; no escuro, são invertidos para "mapa à noite". */
+.mapa-papel { background: var(--c-superficie-2); font-family: var(--font-texto); }
+.mapa-papel .leaflet-tile-pane { filter: sepia(0.22) saturate(0.75) brightness(1.03); }
+[data-tema='escuro'] .mapa-papel .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.92) saturate(0.6); }
+.mapa-papel .leaflet-control-zoom { border: 1.5px solid var(--c-texto); border-radius: 8px; box-shadow: 3px 3px 0 var(--c-texto); overflow: hidden; }
+.mapa-papel .leaflet-control-zoom a { width: 40px; height: 40px; line-height: 38px; font-size: 20px; color: var(--c-texto); background: var(--c-superficie); }
+.mapa-papel .leaflet-control-attribution { background: rgb(255 255 255 / 0.85); font-size: 11px; }
+.pin-unidade { filter: drop-shadow(0 1px 1.5px rgb(20 40 58 / 0.45)); transition: transform 0.15s ease-out; }
+.pin-unidade:hover, .pin-unidade:focus-visible { transform: scale(1.25); z-index: 1000 !important; }
+.pin-unidade--destaque { filter: drop-shadow(0 0 0 #e8a33d) drop-shadow(0 0 6px rgb(232 163 61 / 0.9)); }
+/* Grupo de unidades próximas: bolinha de papel com o número no centro, borda de tinta e um anel tracejado. */
+.grupo-unidades { border-radius: 999px; background: #fbf8f2; border: 2px solid #14283a; box-shadow: 2px 2px 0 #14283a; }
+.grupo-unidades::before { content: ''; position: absolute; inset: 3px; border-radius: 999px; border: 1px dashed rgb(20 40 58 / 0.35); }
+.grupo-unidades span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #14283a; font: 600 14px/1 var(--font-titulo); font-variant-numeric: tabular-nums; }
+.grupo-unidades:hover { background: #f6dfb4; }
+
 /* ---------- Revelação ao rolar: o conteúdo sobe e aparece quando entra na tela ---------- */
 /* Só esconde se o JavaScript estiver ativo (classe colocada em index.html): sem JS, tudo aparece normalmente. */
 .js [data-revelar] {

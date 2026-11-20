@@ -15,7 +15,7 @@ npm run build
 
 ## Identidade visual e design system
 
-Conceito "guia de bolso ilustrado": papel claro e tinta azul-escura, títulos em serifada editorial (Fraunces), ilustrações próprias em traço levemente irregular, sombras "impressas", fita adesiva e carimbos. O mapa interativo do estado (malha do IBGE + as 4.123 unidades do CNES) aparece já na primeira tela, ao lado da busca. Logotipo próprio (rosa dos ventos com agulha âmbar) e mascote "Norte" com 6 estados. Contraste AA conferido por teste automático nos dois temas; tudo fica parado para quem pede "reduzir movimento". Lighthouse no celular: desempenho 97, acessibilidade 100, boas práticas 100. Vitrine dos componentes em `/design`.
+Conceito "guia de bolso ilustrado": papel claro e tinta azul-escura, títulos em serifada editorial (Fraunces), ilustrações próprias em traço levemente irregular, sombras "impressas", fita adesiva e carimbos. Um mapa de verdade (Leaflet + OpenStreetMap) aparece já na primeira tela, ao lado da busca: zoom, as 4.123 unidades do CNES agrupadas e, ao clicar numa unidade, a ficha com endereço, CEP, telefone, horário, serviços e "como chegar". Logotipo próprio (rosa dos ventos com agulha âmbar) e mascote "Norte" com 6 estados. Contraste AA conferido por teste automático nos dois temas; tudo fica parado para quem pede "reduzir movimento". Lighthouse no celular: desempenho 92–93, acessibilidade 100, boas práticas 100. Mapa: © colaboradores do OpenStreetMap. Vitrine dos componentes em `/design`.
 
 ## Banco e carga dos dados
 

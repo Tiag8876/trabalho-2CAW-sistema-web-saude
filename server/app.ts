@@ -5,8 +5,9 @@
 // traz contem_dados_teste: true e o front mostra o aviso "Dados de teste, não são reais".
 import express from 'express';
 import { bancoConfigurado, consultar } from './db.js';
-import { DATA_AMOSTRA, municipiosAmostra, panoramaAmostra, resumoAmostra, type Municipio } from './amostra.js';
+import { DATA_AMOSTRA, municipiosAmostra, panoramaAmostra, resumoAmostra, unidadesAmostra, type Municipio } from './amostra.js';
 import { obterPanorama, obterResumo } from './panorama.js';
+import { CAMPOS_PONTO, obterPontosMapa, obterUnidade, type FichaUnidade, type PontoMapa } from './unidades.js';
 import { nomeBusca } from '../shared/texto.js';
 
 export const app = express();
@@ -149,6 +150,46 @@ app.get('/api/panorama', async (req, res) => {
     cache(res, 'offline');
     res.json({ modo: 'offline', fonte: { nome: 'CNES/Ministério da Saúde e IBGE (Malhas)', atualizado_em }, contem_dados_teste: false, ...panorama });
   }
+});
+
+// Todas as unidades com localização, no formato compacto [cnes, nome, lat, lon, categoria, município] (mapa).
+app.get('/api/unidades/mapa', async (req, res) => {
+  const teste = incluirTeste(req);
+  try {
+    if (!bancoConfigurado()) throw new Error('sem banco');
+    const dados = await obterPontosMapa(teste);
+    cache(res, 'online');
+    res.json({
+      modo: 'online',
+      fonte: { nome: 'CNES/Ministério da Saúde', atualizado_em: await dataCnes() },
+      contem_dados_teste: teste && dados.some((d) => d[0].startsWith('T')),
+      campos: CAMPOS_PONTO,
+      dados,
+    });
+  } catch {
+    const dados: PontoMapa[] = (unidadesAmostra.dados as FichaUnidade[])
+      .filter((u) => u.lat != null && u.lon != null)
+      .map((u) => [u.cnes, u.nome, u.lat!, u.lon!, u.categoria, 0]);
+    cache(res, 'offline');
+    res.json({ modo: 'offline', fonte: { nome: 'CNES/Ministério da Saúde', atualizado_em: unidadesAmostra.atualizado_em }, contem_dados_teste: false, campos: CAMPOS_PONTO, dados });
+  }
+});
+
+// Ficha completa de uma unidade (quando a pessoa clica nela no mapa).
+app.get('/api/unidades/:cnes', async (req, res) => {
+  const cnes = String(req.params.cnes).replace(/[^0-9A-Za-z]/g, '').slice(0, 12);
+  let modo: Modo = 'offline';
+  let unidade: FichaUnidade | null = null;
+  try {
+    if (!bancoConfigurado()) throw new Error('sem banco');
+    unidade = await obterUnidade(cnes, incluirTeste(req));
+    modo = 'online';
+  } catch {
+    unidade = (unidadesAmostra.dados as FichaUnidade[]).find((u) => u.cnes === cnes) ?? null;
+  }
+  if (!unidade) return res.status(404).json({ erro: 'Unidade não encontrada' });
+  cache(res, modo);
+  res.json({ modo, fonte: { nome: 'CNES/Ministério da Saúde', atualizado_em: modo === 'online' ? await dataCnes() : unidadesAmostra.atualizado_em }, contem_dados_teste: unidade.is_teste, dados: unidade });
 });
 
 // Qualquer outra rota /api que não existe responde 404 em JSON (e não com HTML).

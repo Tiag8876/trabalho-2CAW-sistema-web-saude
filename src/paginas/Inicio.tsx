@@ -13,9 +13,10 @@ import type { Categoria } from '../dominio/categorias';
 import { rotaApi } from '../dominio/teste';
 import { useRevelar } from '../ganchos/useRevelar';
 import { formatarData } from '../util/datas';
+import type { Alvo } from '../componentes/MapaUnidades';
 import resumoEmbutido from '../../data/amostra/cnes_resumo_rj.json';
 
-const MapaEstado = lazy(() => import('../componentes/MapaEstado'));
+const MapaUnidades = lazy(() => import('../componentes/MapaUnidades'));
 
 type Resumo = Omit<typeof resumoEmbutido, 'fonte'> & { modo: 'carregando' | 'online' | 'offline' };
 
@@ -72,7 +73,7 @@ function Seta() {
 
 export function Inicio() {
   const resumo = useResumo();
-  const [selecionado, setSelecionado] = useState<number | null>(null);
+  const [alvo, setAlvo] = useState<Alvo>(null);
   // Ao carregar, o grifo do título já entra "desenhado" (ele usa a mesma animação da rota).
   const [grifado, setGrifado] = useState(false);
   useEffect(() => {
@@ -80,10 +81,19 @@ export function Inicio() {
     return () => window.clearTimeout(t);
   }, []);
   useRevelar();
+  // O mapa (Leaflet + 4 mil pontos) só começa a montar quando o navegador fica livre, depois que a página
+  // já apareceu: assim o título e a busca pintam primeiro e a tela não trava no carregamento.
+  const [montarMapa, setMontarMapa] = useState(false);
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(() => setMontarMapa(true), { timeout: 1500 });
+    else window.setTimeout(() => setMontarMapa(true), 300);
+  }, []);
   const fmt = new Intl.NumberFormat('pt-BR');
 
-  const escolher = (id: number) => {
-    setSelecionado(id);
+  // Município escolhido na busca: o mapa voa até o centro dele.
+  const escolher = (m: { lat: number | null; lon: number | null; nome: string }) => {
+    if (m.lat != null && m.lon != null) setAlvo({ lat: m.lat, lon: m.lon, zoom: 12, rotulo: m.nome });
     // No celular o mapa fica abaixo da busca: rola até ele. Na tela larga ele já está ao lado.
     if (window.matchMedia?.('(max-width: 1023px)').matches) document.getElementById('mapa')?.scrollIntoView({ block: 'start' });
   };
@@ -103,7 +113,7 @@ export function Inicio() {
             Diga onde você está e o que precisa. A gente mostra o tipo de unidade certo e onde ela fica, nos {resumo.municipios} municípios do estado.
           </p>
           <div className="mt-7 max-w-xl">
-            <BuscaMunicipio aoEscolher={(m) => escolher(m.id)} rotuloBotao="Buscar" />
+            <BuscaMunicipio aoEscolher={escolher} rotuloBotao="Buscar" />
             <p className="mt-2.5 text-sm text-texto-sec">Em breve: busca por CEP e pela sua localização (que fica só no seu aparelho).</p>
           </div>
           <ul className="mt-6 flex flex-wrap gap-2" aria-label="As cinco portas do SUS">
@@ -123,16 +133,22 @@ export function Inicio() {
           <div className="mt-8 hidden items-end gap-3 lg:flex">
             <Norte estado="acenando" tamanho={92} seguirCursor decorativo />
             <p className="relative mb-6 max-w-[15rem] rounded-cartao border-[1.5px] border-borda bg-superficie px-3.5 py-2.5 text-sm text-texto-sec">
-              Toque num município no mapa para ver quantas unidades ele tem. →
+              Busque seu município ou aproxime o mapa e toque numa unidade para ver endereço, horário e como chegar. →
             </p>
           </div>
         </div>
 
         <div id="mapa" className="relative min-w-0 scroll-mt-24">
           <h2 className="sr-only">Mapa interativo das unidades de saúde do estado</h2>
-          <Suspense fallback={<div className="impresso rounded-campo"><Carregando texto="Desenhando o mapa do estado..." /></div>}>
-            <MapaEstado selecionadoId={selecionado} aoSelecionar={setSelecionado} />
-          </Suspense>
+          {montarMapa ? (
+            <Suspense fallback={<div className="impresso grid h-[520px] place-items-center rounded-campo sm:h-[600px]"><Carregando texto="Abrindo o mapa..." /></div>}>
+              <MapaUnidades alvo={alvo} />
+            </Suspense>
+          ) : (
+            <div className="impresso grid h-[520px] place-items-center rounded-campo sm:h-[600px]">
+              <Carregando texto="Abrindo o mapa..." />
+            </div>
+          )}
         </div>
       </section>
 

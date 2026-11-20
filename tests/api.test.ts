@@ -45,6 +45,17 @@ describe('API sem banco (plano B)', () => {
     expect(panorama.body.pontos.length).toBeGreaterThan(4000);
   });
 
+  it('mapa e ficha das unidades funcionam pelas amostras (plano B)', async () => {
+    const mapa = await request(app).get('/api/unidades/mapa');
+    expect(mapa.body.modo).toBe('offline');
+    expect(mapa.body.dados.length).toBeGreaterThan(4000);
+    const cnes = mapa.body.dados[0][0];
+    const ficha = await request(app).get(`/api/unidades/${cnes}`);
+    expect(ficha.status).toBe(200);
+    expect(ficha.body.dados.cnes).toBe(cnes);
+    expect(ficha.body.dados).not.toHaveProperty('nu_cnpj');
+  });
+
   it('rota inexistente responde 404 em JSON', async () => {
     const r = await request(app).get('/api/nao-existe');
     expect(r.status).toBe(404);
@@ -100,6 +111,18 @@ describe.skipIf(!urlLocal)('API com banco local', () => {
     const resumo = await request(app).get('/api/resumo');
     expect(somaMunicipios).toBe(resumo.body.total);
     expect(r.body.contem_dados_teste).toBe(false);
+  });
+
+  it('mapa do banco: só unidades com localização e a ficha completa de uma delas', async () => {
+    const mapa = await request(app).get('/api/unidades/mapa');
+    expect(mapa.body.modo).toBe('online');
+    expect(mapa.body.campos).toEqual(['cnes', 'nome', 'lat', 'lon', 'categoria', 'municipio_id']);
+    expect(mapa.body.dados.every((p: unknown[]) => typeof p[2] === 'number' && typeof p[3] === 'number')).toBe(true);
+    const ficha = await request(app).get(`/api/unidades/${mapa.body.dados[10][0]}`);
+    expect(ficha.body.dados.municipio).toBeTruthy();
+    expect(Object.keys(ficha.body.dados)).not.toContain('razao_social');
+    const naoExiste = await request(app).get('/api/unidades/0000000');
+    expect(naoExiste.status).toBe(404);
   });
 
   it('fontes trazem a carga do CNES com a data do arquivo', async () => {

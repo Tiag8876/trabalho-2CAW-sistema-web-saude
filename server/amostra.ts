@@ -5,6 +5,10 @@ import centroides from '../data/amostra/ibge_malha_metadados_rj_municipios.json'
 import censo from '../data/amostra/ibge_populacao_censo2022_rj.json' with { type: 'json' };
 import resumoCnes from '../data/amostra/cnes_resumo_rj.json' with { type: 'json' };
 import panoramaRj from '../data/amostra/panorama_rj.json' with { type: 'json' };
+import unidadesRj from '../data/amostra/unidades_rj.json' with { type: 'json' };
+
+/** Fichas reais de todas as unidades (geradas do banco por scripts/gerar-amostras.ts). */
+export const unidadesAmostra = unidadesRj;
 
 // Resumo e panorama gerados do banco real por scripts/gerar-amostras.ts.
 export const resumoAmostra = resumoCnes;
