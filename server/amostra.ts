@@ -3,6 +3,12 @@
 import municipiosIbge from '../data/amostra/ibge_municipios_rj.json' with { type: 'json' };
 import centroides from '../data/amostra/ibge_malha_metadados_rj_municipios.json' with { type: 'json' };
 import censo from '../data/amostra/ibge_populacao_censo2022_rj.json' with { type: 'json' };
+import resumoCnes from '../data/amostra/cnes_resumo_rj.json' with { type: 'json' };
+import panoramaRj from '../data/amostra/panorama_rj.json' with { type: 'json' };
+
+// Resumo e panorama gerados do banco real por scripts/gerar-amostras.ts.
+export const resumoAmostra = resumoCnes;
+export const panoramaAmostra = panoramaRj;
 
 /** Dia em que as amostras foram coletadas (ver data/amostra/README.md). */
 export const DATA_AMOSTRA = '2026-11-18';

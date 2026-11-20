@@ -5,7 +5,8 @@
 // traz contem_dados_teste: true e o front mostra o aviso "Dados de teste, não são reais".
 import express from 'express';
 import { bancoConfigurado, consultar } from './db.js';
-import { DATA_AMOSTRA, municipiosAmostra, type Municipio } from './amostra.js';
+import { DATA_AMOSTRA, municipiosAmostra, panoramaAmostra, resumoAmostra, type Municipio } from './amostra.js';
+import { obterPanorama, obterResumo } from './panorama.js';
 import { nomeBusca } from '../shared/texto.js';
 
 export const app = express();
@@ -102,6 +103,51 @@ app.get('/api/fontes', async (req, res) => {
         { fonte: 'cnes', arquivo_modificado_em: DATA_AMOSTRA, coletado_em: DATA_AMOSTRA },
       ],
     });
+  }
+});
+
+// Data do arquivo do CNES da última carga (para "Fonte: ..., atualizado em ...").
+async function dataCnes(): Promise<string> {
+  const [c] = await consultar<{ data: string }>(
+    `select to_char(arquivo_modificado_em at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as data
+     from cargas where fonte = 'cnes' and is_teste = false order by coletado_em desc limit 1`,
+  );
+  return c?.data ?? DATA_AMOSTRA;
+}
+
+// Totais da rede no estado: quantas unidades de cada tipo (tela inicial).
+app.get('/api/resumo', async (req, res) => {
+  const teste = incluirTeste(req);
+  try {
+    if (!bancoConfigurado()) throw new Error('sem banco');
+    const resumo = await obterResumo(teste);
+    const [qtTeste] = teste ? await consultar<{ n: number }>('select count(*)::int as n from unidades where is_teste') : [{ n: 0 }];
+    cache(res, 'online');
+    res.json({ modo: 'online', fonte: { nome: 'CNES/Ministério da Saúde', atualizado_em: await dataCnes() }, contem_dados_teste: qtTeste.n > 0, ...resumo });
+  } catch {
+    const { fonte, atualizado_em, ...resumo } = resumoAmostra;
+    cache(res, 'offline');
+    res.json({ modo: 'offline', fonte: { nome: 'CNES/Ministério da Saúde', atualizado_em }, contem_dados_teste: false, ...resumo });
+  }
+});
+
+// Panorama do estado: contorno de cada município e posição de cada unidade (mapa da tela inicial).
+app.get('/api/panorama', async (req, res) => {
+  const teste = incluirTeste(req);
+  try {
+    if (!bancoConfigurado()) throw new Error('sem banco');
+    const panorama = await obterPanorama(teste);
+    cache(res, 'online');
+    res.json({
+      modo: 'online',
+      fonte: { nome: 'CNES/Ministério da Saúde e IBGE (Malhas)', atualizado_em: await dataCnes() },
+      contem_dados_teste: panorama.municipios.some((m) => m.is_teste),
+      ...panorama,
+    });
+  } catch {
+    const { fonte, atualizado_em, ...panorama } = panoramaAmostra;
+    cache(res, 'offline');
+    res.json({ modo: 'offline', fonte: { nome: 'CNES/Ministério da Saúde e IBGE (Malhas)', atualizado_em }, contem_dados_teste: false, ...panorama });
   }
 });
 

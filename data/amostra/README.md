@@ -14,6 +14,9 @@ Coletadas em **18/11/2026** com `curl` a partir da máquina de desenvolvimento. 
 | `brasilapi_cep_20040020.json` | `https://brasilapi.com.br/api/cep/v2/20040020` | A (não governamental) | traz latitude e longitude |
 | `cnes_api_tipounidades.json` | `https://apidadosabertos.saude.gov.br/cnes/tipounidades` | A | tabela de tipos de unidade |
 | `cnes_api_estabelecimentos_rj.json` | `https://apidadosabertos.saude.gov.br/cnes/estabelecimentos?codigo_uf=33&status=1&limit=20&offset=0` | A | **removidos**: razão social, CNPJ e e-mail |
+| `ibge_malha_rj_municipios.json` | `https://servicodados.ibge.gov.br/api/v3/malhas/estados/33?formato=application/vnd.geo%2Bjson&qualidade=intermediaria&intrarregiao=municipio` | A | contorno (GeoJSON) dos 92 municípios, coletado em 20/11/2026 |
+| `cnes_resumo_rj.json` | gerado do banco por `npm run amostras:gerar` | C (derivado) | totais de unidades por tipo no estado, a partir da carga real do CNES |
+| `panorama_rj.json` | gerado do banco por `npm run amostras:gerar` | A + C (derivado) | contorno dos municípios, totais por município e coordenadas das unidades (só posição e tipo) |
 | `cnes_estabelecimentos_rj_amostra.json` | `https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/CNES/cnes_estabelecimentos_csv.zip` (arquivo de 18/11/2026) | C | até 12 unidades ativas por tipo de interesse (108 no total), só colunas não pessoais |
 
 O arquivo bruto do CNES (57 MB) fica em `data/bruto/`, que está no `.gitignore`.
