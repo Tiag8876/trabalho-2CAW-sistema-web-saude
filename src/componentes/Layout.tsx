@@ -118,10 +118,10 @@ export function Layout({ children }: { children: ReactNode }) {
         Pular para o conteúdo
       </a>
       <header className="sticky top-0 z-40 border-b border-borda bg-fundo/95 backdrop-blur">
-        <p className="border-b border-dashed border-borda bg-superficie-2 px-3 py-1 text-center text-xs text-texto-sec">
+        <p className="border-b border-dashed border-borda bg-superficie-2 px-3 py-0.5 text-center text-[10.5px] leading-tight text-texto-sec sm:py-1 sm:text-xs">
           Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde.
         </p>
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-1.5 sm:py-2.5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-0 sm:py-2.5">
           <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-campo text-texto no-underline">
             <Logo tamanho={34} />
             <span className="font-titulo text-xl">Bússola SUS</span>{' '}

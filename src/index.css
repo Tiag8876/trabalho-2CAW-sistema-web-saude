@@ -215,6 +215,8 @@
 .grupo-unidades span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   color: #14283a; font: 600 14px/1 var(--font-titulo); font-variant-numeric: tabular-nums; }
 .grupo-unidades:hover { background: #f6dfb4; }
+/* No celular (modo app) o zoom é pelo gesto de pinça: os botões + e − saem para dar lugar à busca. */
+.mapa-app .leaflet-control-zoom { display: none; }
 /* Rótulo fixo do ponto de partida ("Você está aqui" / CEP). */
 .leaflet-tooltip.rotulo-origem { background: #1f5f99; color: #fff; border: 0; border-radius: 999px; padding: 3px 10px;
   font: 700 12px/1.3 var(--font-texto); box-shadow: 2px 2px 0 #14283a; }

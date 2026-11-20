@@ -14,6 +14,8 @@ import { CATEGORIAS, ORDEM_CATEGORIAS, type Categoria } from '../dominio/categor
 import { rotaApi } from '../dominio/teste';
 import { prefereMenosMovimento } from '../ganchos/useMenosMovimento';
 import { useLocalizacao } from '../ganchos/useLocalizacao';
+import { useTelaLarga } from '../ganchos/useTelaLarga';
+import { CLASSE_FOLHA, FolhaConvite } from './FolhaConvite';
 import { distanciaKm, formatarDistancia } from '../util/distancia';
 import { formatarData } from '../util/datas';
 import { IconeCategoria } from './IconeCategoria';
@@ -190,17 +192,23 @@ function CamadaPins({
 }
 
 // Move o mapa até o alvo (município escolhido na busca) ou até a unidade escolhida.
-function Voar({ destino }: { destino: Destino }) {
+function Voar({ destino, margem }: { destino: Destino; margem: { topo: number; base: number } }) {
   const mapa = useMap();
   useEffect(() => {
     if (!destino) return;
-    mapa.flyTo([destino.lat, destino.lon], destino.zoom, { animate: !prefereMenosMovimento(), duration: 0.8 });
+    // Desloca o centro para a unidade aparecer na parte livre do mapa (entre a busca e a folha de baixo).
+    const ponto = mapa.project([destino.lat, destino.lon], destino.zoom).add([0, (margem.base - margem.topo) / 2]);
+    mapa.flyTo(mapa.unproject(ponto, destino.zoom), destino.zoom, { animate: !prefereMenosMovimento(), duration: 0.8 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [destino, mapa]);
   return null;
 }
 
 // Município escolhido: busca o contorno oficial (IBGE), desenha a borda tracejada e enquadra o município inteiro.
-function ContornoMunicipio({ id }: { id: number | null }) {
+type Margem = { topo: number; base: number };
+const SEM_MARGEM: Margem = { topo: 24, base: 24 };
+
+function ContornoMunicipio({ id, margem = SEM_MARGEM }: { id: number | null; margem?: Margem }) {
   const mapa = useMap();
   useEffect(() => {
     if (id == null) return;
@@ -213,7 +221,7 @@ function ContornoMunicipio({ id }: { id: number | null }) {
           interactive: false,
           style: { color: '#14283A', weight: 2.5, dashArray: '6 6', fillColor: '#E8A33D', fillOpacity: 0.07 },
         }).addTo(mapa);
-        mapa.flyToBounds(camada.getBounds(), { padding: [24, 24], animate: !prefereMenosMovimento(), duration: 0.8 });
+        mapa.flyToBounds(camada.getBounds(), { paddingTopLeft: [16, margem.topo], paddingBottomRight: [16, margem.base], animate: !prefereMenosMovimento(), duration: 0.8 });
       })
       .catch(() => {});
     return () => {
@@ -225,7 +233,7 @@ function ContornoMunicipio({ id }: { id: number | null }) {
 }
 
 // Ponto de partida (localização ou CEP): marcador "você está aqui" e enquadramento com as unidades mais próximas.
-function MarcadorOrigem({ origem, perto }: { origem: Origem | null; perto: { lat: number; lon: number }[] }) {
+function MarcadorOrigem({ origem, perto, margem = SEM_MARGEM }: { origem: Origem | null; perto: { lat: number; lon: number }[]; margem?: Margem }) {
   const mapa = useMap();
   useEffect(() => {
     if (!origem) return;
@@ -245,7 +253,7 @@ function MarcadorOrigem({ origem, perto }: { origem: Origem | null; perto: { lat
   useEffect(() => {
     if (!origem) return;
     const pts: L.LatLngTuple[] = [[origem.lat, origem.lon], ...perto.slice(0, 5).map((p) => [p.lat, p.lon] as L.LatLngTuple)];
-    mapa.flyToBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16, animate: !prefereMenosMovimento(), duration: 0.8 });
+    mapa.flyToBounds(L.latLngBounds(pts), { paddingTopLeft: [40, margem.topo + 16], paddingBottomRight: [40, margem.base + 16], maxZoom: 16, animate: !prefereMenosMovimento(), duration: 0.8 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave, mapa]);
   return null;
@@ -361,9 +369,18 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
   );
 }
 
-type Props = { alvo: Alvo };
+type Props = {
+  alvo: Alvo;
+  /** 'cartao' = mapa num cartão (computador); 'app' = mapa em tela inteira com tudo sobreposto (celular). */
+  modo?: 'cartao' | 'app';
+  /** Campo de busca que flutua no topo do mapa (modo app). */
+  topo?: React.ReactNode;
+  /** Aviso vindo da busca (ex.: CEP não encontrado), mostrado na folha de baixo (modo app). */
+  aviso?: string | null;
+};
 
-export default function MapaUnidades({ alvo }: Props) {
+export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso }: Props) {
+  const [verTodasPerto, setVerTodasPerto] = useState(false);
   const [resp, setResp] = useState<RespostaMapa | null>(null);
   const [erro, setErro] = useState(false);
   // Filtro de escolha direta: null = todas; tocar num tipo mostra só ele (tocar de novo volta para todas).
@@ -377,15 +394,8 @@ export default function MapaUnidades({ alvo }: Props) {
   const [municipioId, setMunicipioId] = useState<number | null>(null);
   const [cheia, setCheia] = useState(false);
   const local = useLocalizacao();
-  // Tela larga? (decide onde a lista "Mais perto" aparece)
-  const [largo, setLargo] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const mudou = () => setLargo(mq.matches);
-    mq.addEventListener('change', mudou);
-    return () => mq.removeEventListener('change', mudou);
-  }, []);
-  const sobreMapa = largo;
+  // Na tela larga a lista "Mais perto" vira um painel sobre o mapa.
+  const sobreMapa = useTelaLarga();
 
   useEffect(() => {
     const controle = new AbortController();
@@ -522,6 +532,151 @@ export default function MapaUnidades({ alvo }: Props) {
           </section>
         );
 
+  const emApp = modo === 'app';
+  // No celular, a busca cobre o topo do mapa e a folha cobre a base: o enquadramento desconta essas faixas.
+  const margem: Margem = emApp ? { topo: 116, base: 200 } : SEM_MARGEM;
+  const renderMapa = (classe: string) => (
+          <MapContainer
+            // Abre enquadrando o estado inteiro (limites aproximados do RJ).
+            bounds={LIMITES_RJ}
+            boundsOptions={emApp ? { paddingTopLeft: [4, margem.topo], paddingBottomRight: [4, margem.base] } : { padding: [8, 8] }}
+            minZoom={6}
+            zoomSnap={emApp ? 0.25 : 1} // no celular, zoom fracionado para o estado inteiro caber entre a busca e a folha
+            maxZoom={18}
+            scrollWheelZoom // com o mouse sobre o mapa, a rodinha aproxima e afasta (não rola a página)
+            zoomAnimation={!prefereMenosMovimento()}
+            className={classe}
+            attributionControl={!emApp}
+            aria-label="Mapa das unidades de saúde do estado do Rio de Janeiro. Use os botões de zoom ou a lista abaixo do mapa."
+          >
+            <TileLayer
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+              maxZoom={19}
+              detectRetina
+            />
+            {resp && <CamadaPins pontos={visiveisPorFiltro} aoEscolher={(c) => escolher(c)} aoMover={aoMover} />}
+            <Voar destino={destino} margem={ficha || carregandoFicha ? { topo: margem.topo, base: emApp ? 300 : margem.base } : margem} />
+            <ContornoMunicipio id={municipioId} margem={margem} />
+            <MarcadorOrigem origem={origem} perto={perto} margem={margem} />
+            <PinDestaque ficha={ficha} />
+            <AjustarTamanho cheia={cheia} />
+          </MapContainer>
+  );
+
+  // ---------- Celular: o mapa é a tela (busca e filtros no topo, folha de baixo com o conteúdo) ----------
+  if (emApp) {
+    const chip = 'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-3 text-sm font-semibold shadow-[2px_2px_0_rgb(20_40_58/0.25)]';
+    const pertoVisiveis = verTodasPerto ? perto : perto.slice(0, 3);
+    const noMunicipio = alvo?.tipo === 'municipio' && municipioId != null ? visiveisPorFiltro.filter((p) => p[5] === municipioId).length : null;
+    return (
+      <div className="relative isolate h-full w-full overflow-hidden bg-superficie-2">
+        {!resp && (
+          <div className="absolute inset-0 z-[600] grid place-items-center bg-fundo/80">
+            <Carregando texto="Carregando as unidades no mapa..." />
+          </div>
+        )}
+        {renderMapa('mapa-papel mapa-app h-full w-full')}
+
+        {/* Topo: busca, localização e filtros flutuando sobre o mapa. */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[650] space-y-2 p-2">
+          <div className="pointer-events-auto flex items-start gap-2">
+            <div className="min-w-0 flex-1">{topo}</div>
+            <button
+              type="button"
+              onClick={usarLocalizacao}
+              disabled={local.estado === 'pedindo'}
+              aria-label={local.estado === 'pedindo' ? 'Localizando...' : 'Usar minha localização'}
+              className="impresso grid h-[50px] w-[50px] shrink-0 place-items-center rounded-cartao text-texto active:scale-[0.96]"
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+            </button>
+          </div>
+          <div className="pointer-events-auto -mx-2 flex gap-1.5 overflow-x-auto px-2 pb-1" role="group" aria-label="Tipos de unidade no mapa">
+            <button type="button" aria-pressed={tipo === null} onClick={() => setTipo(null)} className={`${chip} ${tipo === null ? 'border-texto bg-texto text-fundo' : 'border-texto bg-superficie text-texto'}`}>
+              Todas
+            </button>
+            {ORDEM_CATEGORIAS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={tipo === c}
+                onClick={() => setTipo((t) => (t === c ? null : c))}
+                className={`${chip} ${tipo === c ? 'border-texto bg-texto text-fundo' : 'border-texto bg-superficie text-texto'}`}
+              >
+                <IconeCategoria categoria={c} tamanho={15} />
+                {CATEGORIAS[c].nomeCurto}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Folha de baixo: convite, as mais próximas ou a ficha da unidade. */}
+        <div className={CLASSE_FOLHA}>
+          <span className="mx-auto mb-1.5 block h-1 w-10 rounded-pilula bg-borda" aria-hidden="true" />
+          {ficha || carregandoFicha ? (
+            <FichaUnidade ficha={ficha} carregando={carregandoFicha} aoFechar={() => setEscolhida(null)} distancia={distanciaFicha} />
+          ) : origem && perto.length > 0 ? (
+            <section aria-labelledby="titulo-perto">
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="titulo-perto" className="font-titulo text-[17px]">
+                  Mais perto {origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}
+                </h3>
+                <button type="button" onClick={() => { setOrigem(null); setVerTodasPerto(false); }} className="-my-1 -mr-2 grid min-h-11 min-w-11 place-items-center text-lg text-texto-sec" aria-label="Limpar a busca por proximidade">
+                  ×
+                </button>
+              </div>
+              {origem.aproximado && <p className="text-xs text-texto-sec">Posição aproximada: centro do município.</p>}
+              <ol className={verTodasPerto ? 'max-h-[40vh] overflow-auto' : ''}>
+                {pertoVisiveis.map((p) => (
+                  <li key={p.cnes}>
+                    <button type="button" onClick={() => escolher(p.cnes, true)} className="flex min-h-11 w-full items-center gap-2 border-t border-dashed border-borda py-1 text-left">
+                      <IconeCategoria categoria={p.cat} tamanho={18} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold">{p.nome}</span>
+                        <span className="block text-xs text-texto-sec">{CATEGORIAS[p.cat].nomeCurto}</span>
+                      </span>
+                      <span className="shrink-0 font-titulo tabular-nums">{formatarDistancia(p.km)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              {perto.length > 3 && (
+                <button type="button" onClick={() => setVerTodasPerto((v) => !v)} className="min-h-11 w-full text-sm font-bold text-azul-texto">
+                  {verTodasPerto ? 'Ver menos' : `Ver mais ${perto.length - 3}`}
+                </button>
+              )}
+            </section>
+          ) : (
+            <FolhaConvite
+              titulo={noMunicipio != null && alvo?.tipo === 'municipio' ? `${alvo.nome}: ${formato.format(noMunicipio)} unidades do SUS` : undefined}
+              texto={noMunicipio != null ? 'Aproxime o mapa e toque numa unidade para ver endereço e horário.' : undefined}
+              aoLocalizar={usarLocalizacao}
+              localizando={local.estado === 'pedindo'}
+            />
+          )}
+          {(aviso || local.erro) && (
+            <p role="alert" className="mt-1.5 rounded-campo bg-aviso-fundo px-2.5 py-1.5 text-[13px] text-aviso-texto">
+              {aviso ?? local.erro}
+            </p>
+          )}
+          {/* Com a ficha aberta a linha da fonte sai (a ficha já ocupa a folha); ela volta ao fechar. */}
+          <p className={`mt-1 min-h-[26px] text-[10.5px] leading-tight text-texto-sec ${ficha || carregandoFicha ? 'hidden' : ''}`}>
+            {resp && `Fonte: ${resp.fonte.nome}, atualizado em ${formatarData(resp.fonte.atualizado_em)}${resp.modo === 'offline' ? ' (modo offline)' : ''}. `}
+            Mapa ©{' '}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+              OpenStreetMap
+            </a>
+            . Sua localização fica só no aparelho.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const botaoMapa =
     'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-campo border-[1.5px] border-texto bg-superficie px-2.5 text-sm font-bold text-texto shadow-[2px_2px_0_var(--c-texto)] transition-[scale] duration-150 active:scale-[0.97]';
 
@@ -588,31 +743,7 @@ export default function MapaUnidades({ alvo }: Props) {
               <span className="sr-only sm:not-sr-only">{local.estado === 'pedindo' ? 'Localizando...' : 'Minha localização'}</span>
             </button>
           </div>
-          <MapContainer
-            // Abre enquadrando o estado inteiro (limites aproximados do RJ).
-            bounds={LIMITES_RJ}
-            boundsOptions={{ padding: [8, 8] }}
-            minZoom={7}
-            maxZoom={18}
-            scrollWheelZoom // com o mouse sobre o mapa, a rodinha aproxima e afasta (não rola a página)
-            zoomAnimation={!prefereMenosMovimento()}
-            className={`mapa-papel w-full ${cheia ? 'h-full' : 'h-[420px] sm:h-[520px] lg:h-full'}`}
-            attributionControl
-            aria-label="Mapa das unidades de saúde do estado do Rio de Janeiro. Use os botões de zoom ou a lista abaixo do mapa."
-          >
-            <TileLayer
-              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-              maxZoom={19}
-              detectRetina
-            />
-            {resp && <CamadaPins pontos={visiveisPorFiltro} aoEscolher={(c) => escolher(c)} aoMover={aoMover} />}
-            <Voar destino={destino} />
-            <ContornoMunicipio id={municipioId} />
-            <MarcadorOrigem origem={origem} perto={perto} />
-            <PinDestaque ficha={ficha} />
-            <AjustarTamanho cheia={cheia} />
-          </MapContainer>
+          {renderMapa(`mapa-papel w-full ${cheia ? 'h-full' : 'h-[420px] sm:h-[520px] lg:h-full'}`)}
 
           {sobreMapa && listaPerto}
           {/* Ficha da unidade: painel sobre o mapa (no celular, ocupa a parte de baixo). */}

@@ -8,9 +8,9 @@ import { carregarMunicipios, type MunicipioLista } from '../dominio/municipios';
 // Se a pessoa digitar um CEP (8 números), a busca chama aoBuscarCep em vez de sugerir municípios.
 const E_CEP = /^\s*\d{5}-?\d{3}\s*$/;
 
-type Props = { aoEscolher: (m: MunicipioLista) => void; aoBuscarCep?: (cep: string) => void; rotuloBotao?: string };
+type Props = { aoEscolher: (m: MunicipioLista) => void; aoBuscarCep?: (cep: string) => void; rotuloBotao?: string; /** Versão baixa, para ficar sobre o mapa no celular. */ compacta?: boolean };
 
-export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explorar' }: Props) {
+export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explorar', compacta = false }: Props) {
   const id = useId();
   const [texto, setTexto] = useState('');
   const [lista, setLista] = useState<MunicipioLista[] | null>(null);
@@ -81,11 +81,11 @@ export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explora
 
   return (
     <form role="search" onSubmit={enviar} className="relative w-full">
-      <label htmlFor={`${id}-campo`} className="mb-2 block text-sm font-semibold text-texto">
+      <label htmlFor={`${id}-campo`} className={compacta ? 'sr-only' : 'mb-2 block text-sm font-semibold text-texto'}>
         Seu município ou CEP
       </label>
       {/* O anel de foco fica no contorno inteiro do campo (o input em si não tem contorno próprio). */}
-      <div className="impresso flex items-center gap-2 rounded-cartao p-1.5 pl-4 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-foco">
+      <div className={`impresso flex items-center gap-2 rounded-cartao ${compacta ? 'p-1 pl-3' : 'p-1.5 pl-4'} focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-foco`}>
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" className="shrink-0 text-texto-sec" strokeWidth="2.2" strokeLinecap="round">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
@@ -100,7 +100,7 @@ export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explora
           aria-autocomplete="list"
           aria-activedescendant={mostrarLista ? `${id}-op-${ativo}` : undefined}
           autoComplete="off"
-          placeholder="Ex.: Niterói ou 24358-080"
+          placeholder={compacta ? 'Município ou CEP' : 'Ex.: Niterói ou 24358-080'}
           value={texto}
           onFocus={() => {
             preparar();
@@ -112,11 +112,11 @@ export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explora
             setAberta(true);
           }}
           onKeyDown={aoTeclar}
-          className="min-h-12 w-0 min-w-0 flex-1 bg-transparent text-lg text-texto placeholder:text-texto-sec focus:outline-none"
+          className={`w-0 min-w-0 flex-1 bg-transparent text-texto placeholder:text-texto-sec focus:outline-none ${compacta ? 'min-h-10 text-base' : 'min-h-12 text-lg'}`}
         />
         <button
           type="submit"
-          className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-campo bg-texto px-5 font-bold text-fundo transition-[scale] duration-150 active:scale-[0.97]"
+          className={`inline-flex shrink-0 items-center gap-2 rounded-campo bg-texto font-bold text-fundo transition-[scale] duration-150 active:scale-[0.97] ${compacta ? 'min-h-10 px-3 text-sm' : 'min-h-12 px-5'}`}
         >
           {rotuloBotao}
           <span aria-hidden="true">→</span>

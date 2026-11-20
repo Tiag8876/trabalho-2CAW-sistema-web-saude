@@ -4,6 +4,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAlturaDaTela } from '../ganchos/useAlturaDaTela';
 import { useFontes } from '../dominio/fontes';
+import { useTelaLarga } from '../ganchos/useTelaLarga';
+import { CLASSE_FOLHA, FolhaConvite } from '../componentes/FolhaConvite';
 import { Norte } from '../componentes/Norte';
 import { FaixaUrgencia } from '../componentes/FaixaUrgencia';
 import { IconeCategoria } from '../componentes/IconeCategoria';
@@ -19,7 +21,11 @@ import type { Alvo } from '../componentes/MapaUnidades';
 import { useLocalizacao } from '../ganchos/useLocalizacao';
 import resumoEmbutido from '../../data/amostra/cnes_resumo_rj.json';
 
-const MapaUnidades = lazy(() => import('../componentes/MapaUnidades'));
+// O código do mapa é um arquivo à parte. No celular o download começa já aqui (junto com a página),
+// porque lá o mapa é a primeira tela; os dados das unidades também começam a vir cedo.
+const importarMapa = () => import('../componentes/MapaUnidades');
+if (typeof window !== 'undefined' && !window.matchMedia?.('(min-width: 1024px)').matches) void importarMapa();
+const MapaUnidades = lazy(importarMapa);
 
 type Resumo = Omit<typeof resumoEmbutido, 'fonte'> & { modo: 'carregando' | 'online' | 'offline' };
 
@@ -88,14 +94,15 @@ export function Inicio() {
   const primeira = useRef<HTMLElement>(null);
   const fontes = useFontes();
   const alturaTela = useAlturaDaTela(primeira, `${fontes.modo}-${fontes.contemTeste}-${fontes.estado}`);
-  // O mapa (Leaflet + 4 mil pontos) só começa a montar quando o navegador fica livre, depois que a página
-  // já apareceu: assim o título e a busca pintam primeiro e a tela não trava no carregamento.
-  const [montarMapa, setMontarMapa] = useState(false);
+  // No celular o mapa É a primeira tela: monta na hora. No computador ele espera o navegador ficar livre,
+  // para o título e a busca pintarem primeiro.
+  const [montarMapa, setMontarMapa] = useState(() => !window.matchMedia?.('(min-width: 1024px)').matches);
   useEffect(() => {
+    if (montarMapa) return;
     const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
     if (w.requestIdleCallback) w.requestIdleCallback(() => setMontarMapa(true), { timeout: 1500 });
     else window.setTimeout(() => setMontarMapa(true), 300);
-  }, []);
+  }, [montarMapa]);
   const fmt = new Intl.NumberFormat('pt-BR');
 
   const local = useLocalizacao();
@@ -136,9 +143,48 @@ export function Inicio() {
     }
   };
 
+  const larga = useTelaLarga();
+  // Celular, enquanto o código do mapa chega: fundo de papel com "Abrindo o mapa..." e a folha de baixo
+  // já pronta para uso (o toque em "perto de mim" fica guardado e o mapa usa assim que montar).
+  const esperaCelular = (
+    <div className="relative h-full w-full overflow-hidden bg-superficie-2">
+      <div className="grid h-[60%] place-items-center">
+        <Carregando texto="Abrindo o mapa..." />
+      </div>
+      <div className={CLASSE_FOLHA}>
+        <span className="mx-auto mb-1.5 block h-1 w-10 rounded-pilula bg-borda" aria-hidden="true" />
+        <FolhaConvite aoLocalizar={usarLocalizacao} localizando={local.estado === 'pedindo'} />
+        {/* Mesmo espaço da linha da fonte que o mapa mostra depois (evita a folha "pular" quando o mapa entra). */}
+        <p className="mt-1 min-h-[26px] text-[10.5px] leading-tight text-texto-sec">Sua localização fica só no aparelho.</p>
+      </div>
+    </div>
+  );
+
   return (
     <>
-      {/* ---------------- Primeira tela: busca + mapa interativo ---------------- */}
+      {/* ---------------- Celular: o mapa é a tela (busca, filtros e folha de baixo sobre ele) ---------------- */}
+      {!larga && (
+        <section id="mapa" ref={primeira} aria-labelledby="titulo-inicio" style={{ height: alturaTela ?? '78dvh' }} className="relative">
+          <h1 id="titulo-inicio" className="sr-only">
+            Bússola SUS: encontre no mapa a unidade de saúde do SUS mais perto de você, no estado do Rio de Janeiro
+          </h1>
+          {montarMapa ? (
+            <Suspense fallback={esperaCelular}>
+              <MapaUnidades
+                modo="app"
+                alvo={alvo}
+                aviso={aviso}
+                topo={<BuscaMunicipio compacta aoEscolher={escolher} aoBuscarCep={buscarCep} rotuloBotao={buscandoCep ? '...' : 'Buscar'} />}
+              />
+            </Suspense>
+          ) : (
+            esperaCelular
+          )}
+        </section>
+      )}
+
+      {/* ---------------- Computador: busca + mapa interativo lado a lado, na altura da tela ---------------- */}
+      {larga && (
       <section
         ref={primeira}
         aria-labelledby="titulo-inicio"
@@ -211,6 +257,7 @@ export function Inicio() {
           )}
         </div>
       </section>
+      )}
 
       {/* ---------------- As cinco portas ---------------- */}
       <section aria-labelledby="titulo-portas" className="rota-tracejada">

@@ -29,6 +29,7 @@ export type FichaUnidade = {
   categoria: string;
   tipo: string;
   municipio: string;
+  municipio_id: number;
   logradouro: string | null;
   numero: string | null;
   bairro: string | null;
@@ -47,7 +48,7 @@ export type FichaUnidade = {
   is_teste: boolean;
 };
 
-const SELECT_FICHA = `select u.cnes, u.nome, ${CATEGORIA_SQL} as categoria, t.descricao as tipo, m.nome as municipio,
+const SELECT_FICHA = `select u.cnes, u.nome, ${CATEGORIA_SQL} as categoria, t.descricao as tipo, m.nome as municipio, u.municipio_id,
         u.logradouro, u.numero, u.bairro, u.cep, u.telefone, u.turno, u.lat, u.lon, u.atende_sus, u.natureza_publica,
         u.st_ambulatorial, u.st_hospitalar, u.st_centro_cirurgico, u.st_centro_obstetrico, u.st_neonatal, u.is_teste
    from unidades u join tipos_unidade t on t.id = u.tipo_id join municipios m on m.id = u.municipio_id`;
