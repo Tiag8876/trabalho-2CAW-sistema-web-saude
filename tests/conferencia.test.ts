@@ -1,6 +1,6 @@
 // Testa a regra que decide se o pin fica no ponto do CNES ou vai para o endereço, e o link "Como chegar".
 import { describe, expect, it } from 'vitest';
-import { citaBairro, decidir, mesmoEstabelecimento, palavrasProprias, dentroDaMalha, distanciaAteCaixa, type Malha } from '../scripts/lib/conferencia.js';
+import { citaBairro, decidir, mesmoEstabelecimento, mesmoTipoNaRua, palavrasProprias, dentroDaMalha, distanciaAteCaixa, type Malha } from '../scripts/lib/conferencia.js';
 import { consultaLivre, consultaRua, semTipoDeVia, type Achado } from '../scripts/lib/geocode.js';
 import { linkComoChegar } from '../src/util/rota.js';
 
@@ -49,12 +49,25 @@ describe('conferência da localização', () => {
     // perto da rua do endereço: o pin vai para o estabelecimento, mesmo que o CNES estivesse a menos de 1 km da rua
     expect(decidir({ lat: -22.8, lon: -43.181 }, [ruaPerto], { bairro: null, nome, locais: [upa] }, sempre)).toMatchObject({ acao: 'mover', origem: 'estabelecimento', lat: -22.8045 });
     // CNES já em cima do estabelecimento: mantém
-    expect(decidir({ lat: -22.8046, lon: -43.1803 }, [ruaPerto], { bairro: null, nome, locais: [upa] }, sempre).acao).toBe('manter');
+    expect(decidir({ lat: -22.80455, lon: -43.18025 }, [ruaPerto], { bairro: null, nome, locais: [upa] }, sempre).acao).toBe('manter');
     // homônimo longe do endereço e sem bairro para confirmar: não vale, segue a regra do endereço
     expect(decidir({ lat: -22.9, lon: -43.3 }, [rua(-22.9, -43.3)], { bairro: null, nome, locais: [upa] }, sempre).acao).toBe('manter');
     // sem endereço achado, mas dentro do bairro do cadastro: vale
     const bairro: Achado = { lat: -22.805, lon: -43.18, caixa: [-22.81, -22.8, -43.19, -43.17], classe: 'place', tipo: 'suburb', nome: 'Cocotá' };
     expect(decidir({ lat: -22.9, lon: -43.3 }, [], { bairro: 'COCOTA', nome, locais: [upa], lugaresDoBairro: [bairro] }, sempre)).toMatchObject({ acao: 'mover', origem: 'estabelecimento' });
+  });
+  it('estabelecimento do mesmo tipo na rua do cadastro (no mapa só como "UPA"): pin vai para ele se estiver a mais de 50 m', () => {
+    const upa: Achado = { lat: -22.92308, lon: -43.36913, caixa: [-22.9232, -22.923, -43.3693, -43.369], classe: 'amenity', tipo: 'hospital', nome: 'UPA, Rua André Rocha, Taquara, Rio de Janeiro' };
+    const nome = 'Ses RJ UPA 24h Jacarepagua';
+    expect(mesmoTipoNaRua(upa, 'upa', nome, 'ANDRE ROCHA')).toBe(true);
+    expect(mesmoTipoNaRua(upa, 'caps', nome, 'ANDRE ROCHA')).toBe(false); // outro tipo
+    expect(mesmoTipoNaRua(upa, 'upa', nome, 'RUA DO PRADO')).toBe(false); // outra rua
+    expect(mesmoTipoNaRua({ ...upa, nome: 'UPA Cidade de Deus, Rua André Rocha, Taquara' }, 'upa', nome, 'ANDRE ROCHA')).toBe(false); // nome próprio diferente
+    const ctx = { bairro: 'TAQUARA', nome, categoria: 'upa', logradouro: 'ANDRE ROCHA', locaisNaRua: [upa] };
+    // CNES a ~830 m (em cima do BRT), dentro do 1 km da rua: mesmo assim o pin vai para o prédio
+    expect(decidir({ lat: -22.92946, lon: -43.37342 }, [rua(-22.9322, -43.3757)], ctx, sempre)).toMatchObject({ acao: 'mover', origem: 'estabelecimento', lat: -22.92308 });
+    // CNES a menos de 50 m do prédio: fica como está
+    expect(decidir({ lat: -22.9233, lon: -43.3692 }, [], ctx, sempre).acao).toBe('manter');
   });
   it('ignora achado fora do município e não mexe quando não sobra nenhum', () => {
     expect(decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.81, -43.19)], { bairro: null }, () => false).acao).toBe('sem_resposta');

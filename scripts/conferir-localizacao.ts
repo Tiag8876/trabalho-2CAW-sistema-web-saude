@@ -3,8 +3,8 @@
 // Uso: npm run carga:conferir (depois da carga:cnes). Com "-- --simular" só mostra o que faria, sem gravar.
 import './lib/env.js';
 import { obterPool, fecharPool } from '../server/db.js';
-import { decidir, dentroDaMalha, mesmoEstabelecimento, LIMITE_KM, type Malha } from './lib/conferencia.js';
-import { CacheGeocode, consultaBairro, consultaCep, consultaLivre, consultaNome, consultaRua, type Achado } from './lib/geocode.js';
+import { decidir, dentroDaMalha, mesmoEstabelecimento, mesmoTipoNaRua, LIMITE_KM, type Malha } from './lib/conferencia.js';
+import { CacheGeocode, consultaBairro, consultaCep, consultaLivre, consultaNome, consultaTipoNaRua, consultaRua, type Achado } from './lib/geocode.js';
 
 const simular = process.argv.includes('--simular');
 const pool = obterPool();
@@ -16,11 +16,11 @@ if (!simular)
      where localizacao_origem <> 'cnes' and is_teste = false`,
   );
 
-type Unidade = { id: number; cnes: string; nome: string; logradouro: string | null; numero: string | null; bairro: string | null; cep: string | null; municipio: string; municipio_id: number; lat: number | null; lon: number | null; origem: string };
+type Unidade = { categoria: string; id: number; cnes: string; nome: string; logradouro: string | null; numero: string | null; bairro: string | null; cep: string | null; municipio: string; municipio_id: number; lat: number | null; lon: number | null; origem: string };
 const { rows: unidades } = await pool.query<Unidade>(
-  `select u.id, u.cnes, u.nome, u.logradouro, u.numero, u.bairro, u.cep, m.nome as municipio, u.municipio_id, u.localizacao_origem as origem,
+  `select case when u.eh_maternidade then 'maternidade' else t.categoria end as categoria, u.id, u.cnes, u.nome, u.logradouro, u.numero, u.bairro, u.cep, m.nome as municipio, u.municipio_id, u.localizacao_origem as origem,
           coalesce(u.lat_cnes, u.lat) as lat, coalesce(u.lon_cnes, u.lon) as lon
-   from unidades u join municipios m on m.id = u.municipio_id where u.is_teste = false order by u.cnes`,
+   from unidades u join municipios m on m.id = u.municipio_id join tipos_unidade t on t.id = u.tipo_id where u.is_teste = false order by u.cnes`,
 );
 const malhas = new Map((await pool.query<{ municipio_id: number; geometria: Malha }>('select municipio_id, geometria from malhas_municipio')).rows.map((m) => [m.municipio_id, m.geometria]));
 
@@ -57,12 +57,14 @@ for (const u of unidades) {
   const noMunicipio = (lat: number, lon: number) => (malha ? dentroDaMalha(malha, lat, lon) : false);
   const n = consultaNome(u.nome, u.municipio);
   const locais = await cache.buscar(n.chave, n.parametros);
-  const contexto = { bairro: u.bairro, municipio: u.municipio, nome: u.nome, locais };
+  const r = u.logradouro ? consultaTipoNaRua(u.categoria, u.logradouro, u.municipio) : null;
+  const locaisNaRua = r ? await cache.buscar(r.chave, r.parametros) : [];
+  const contexto = { bairro: u.bairro, municipio: u.municipio, nome: u.nome, locais, categoria: u.categoria, logradouro: u.logradouro, locaisNaRua };
   let d = decidir(ponto, achados, contexto, noMunicipio);
   // Antes de mexer (ou de desistir de um estabelecimento com o mesmo nome), pergunta onde fica o bairro do cadastro: prova independente.
-  const temHomonimo = locais.some((l) => mesmoEstabelecimento(l, u.nome));
+  const temHomonimo = locais.some((l) => mesmoEstabelecimento(l, u.nome)) || locaisNaRua.some((l) => mesmoTipoNaRua(l, u.categoria, u.nome, u.logradouro));
   const jaNoLocal = d.acao === 'mover' && d.origem === 'estabelecimento';
-  const precisaDoBairro = d.acao === 'duvidoso' || (d.acao === 'mover' && d.origem === 'endereco') || (temHomonimo && !jaNoLocal && !(d.acao === 'manter' && d.distancia <= 0.15));
+  const precisaDoBairro = d.acao === 'duvidoso' || (d.acao === 'mover' && d.origem === 'endereco') || (temHomonimo && !jaNoLocal && !(d.acao === 'manter' && d.distancia <= 0.05));
   if (u.bairro && precisaDoBairro) {
     const b = consultaBairro(u.bairro, u.municipio);
     d = decidir(ponto, achados, { ...contexto, lugaresDoBairro: await cache.buscar(b.chave, b.parametros) }, noMunicipio);

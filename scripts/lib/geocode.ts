@@ -99,3 +99,11 @@ export function consultaNome(nome: string, municipio: string) {
   const limpo = nome.replace(SIGLAS_NOME, ' ').replace(/\s+/g, ' ').trim();
   return { chave: `nome|${limpo}|${municipio}`, parametros: { q: `${limpo}, ${municipio}, RJ` } };
 }
+
+// Palavra que o mapa costuma usar para cada tipo de unidade (muitas estão cadastradas só como "UPA", "CAPS"...).
+export const PALAVRA_DO_TIPO: Record<string, string> = { upa: 'UPA', hospital: 'hospital', caps: 'CAPS', ubs: 'saude', policlinica: 'policlinica', maternidade: 'maternidade' };
+/** Busca por um estabelecimento daquele tipo na rua do cadastro ("UPA" na "Rua André Rocha"). */
+export function consultaTipoNaRua(categoria: string, logradouro: string, municipio: string) {
+  const palavra = PALAVRA_DO_TIPO[categoria] ?? 'saude';
+  return { chave: `tipo|${palavra}|${logradouro}|${municipio}`, parametros: { amenity: palavra, street: logradouro, city: municipio, state: 'Rio de Janeiro' } };
+}

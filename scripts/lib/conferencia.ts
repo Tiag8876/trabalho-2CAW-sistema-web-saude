@@ -2,7 +2,7 @@
 // Ideia: se o ponto do CNES está perto da rua do endereço, está certo. Se está longe de todas as ruas achadas, está errado.
 import { distanciaKm } from '../../src/util/distancia.js';
 import { nomeBusca } from '../../shared/texto.js';
-import type { Achado } from './geocode.js';
+import { semTipoDeVia, type Achado } from './geocode.js';
 
 /** Distância tolerada entre o ponto do CNES e a rua do endereço. Acima disso o pin é movido. */
 export const LIMITE_KM = 1;
@@ -43,7 +43,9 @@ export const LIMITE_BAIRRO_KM = 2.5;
 /** O estabelecimento achado pelo nome tem de ficar até esta distância da rua do endereço. */
 export const LIMITE_LOCAL_KM = 1.5;
 /** Se o estabelecimento achado está a menos disso do ponto do CNES, o CNES já está certo. */
-export const FOLGA_LOCAL_KM = 0.15;
+export const FOLGA_LOCAL_KM = 0.05; // 50 m (pedido do usuário: 1 km é muita coisa)
+/** Um estabelecimento achado só vale se ficar até esta distância do ponto do CNES, do endereço ou do bairro. */
+export const LIMITE_CNES_KM = 2;
 
 export type Contexto = {
   /** bairro escrito no cadastro */
@@ -54,6 +56,10 @@ export type Contexto = {
   /** nome da unidade e o que o OpenStreetMap achou procurando por esse nome */
   nome?: string;
   locais?: Achado[];
+  /** tipo da unidade, rua do cadastro e os estabelecimentos desse tipo achados nessa rua */
+  categoria?: string;
+  logradouro?: string | null;
+  locaisNaRua?: Achado[];
 };
 
 /** O achado cita o bairro do cadastro? Um trecho inteiro do nome (fora a rua e o município) tem de aparecer no bairro.
@@ -87,6 +93,30 @@ export function mesmoEstabelecimento(a: Achado, nome: string): boolean {
   return comuns >= 1 && comuns >= minhas.length / 2;
 }
 
+// Como cada tipo costuma aparecer no nome do estabelecimento no mapa.
+const CHAVES_DO_TIPO: Record<string, string[]> = {
+  upa: ['upa', 'pronto atendimento', 'pronto socorro'],
+  caps: ['caps', 'psicossocial'],
+  hospital: ['hospital', 'instituto', 'maternidade'],
+  maternidade: ['maternidade', 'hospital'],
+  policlinica: ['policlinica', 'centro de especialidades'],
+  ubs: ['saude', 'clinica da familia', 'ubs', 'posto', 'cms', 'esf', 'usf', 'psf'],
+};
+
+/** Estabelecimento de saúde do mesmo tipo, na rua do cadastro, sem nome próprio que contradiga o da unidade.
+ *  Serve para os que estão no mapa só como "UPA" ou "CAPS", sem o nome completo. */
+export function mesmoTipoNaRua(a: Achado, categoria: string, nome: string, logradouro: string | null | undefined): boolean {
+  if (!EH_SAUDE(a)) return false;
+  const via = nomeBusca(semTipoDeVia(logradouro ?? ''));
+  const partes = a.nome.split(',').map((p) => nomeBusca(p));
+  if (via.length < 5 || !partes.slice(1).some((p) => p.includes(via))) return false;
+  const titulo = partes[0];
+  if (!(CHAVES_DO_TIPO[categoria] ?? []).some((c) => ` ${titulo} `.includes(` ${c} `)) && !(categoria === 'hospital' && a.tipo === 'hospital')) return false;
+  const dele = palavrasProprias(a.nome.split(',')[0]);
+  const minhas = new Set(palavrasProprias(nome));
+  return dele.length === 0 || dele.some((p) => minhas.has(p));
+}
+
 /** Regra, em ordem:
  *  1) o próprio estabelecimento achado pelo nome, se ficar perto do endereço ou no bairro do cadastro → pin vai para ele;
  *  2) ponto do CNES perto da rua do endereço → mantém;
@@ -97,12 +127,18 @@ export function decidir(ponto: { lat: number; lon: number } | null, achados: Ach
   const ateOBairro = (a: Achado) => Math.min(...lugares.map((l) => distanciaAteCaixa(a.lat, a.lon, l)));
   const distancia = ponto && validos.length ? Math.min(...validos.map((a) => distanciaAteCaixa(ponto.lat, ponto.lon, a))) : null;
 
-  const local = (contexto.locais ?? []).find(
+  const candidatos = [
+    ...(contexto.locais ?? []).filter((l) => mesmoEstabelecimento(l, contexto.nome ?? '')),
+    ...(contexto.locaisNaRua ?? []).filter((l) => mesmoTipoNaRua(l, contexto.categoria ?? '', contexto.nome ?? '', contexto.logradouro)),
+  ].filter(
     (l) =>
       noMunicipio(l.lat, l.lon) &&
-      mesmoEstabelecimento(l, contexto.nome ?? '') &&
-      (validos.some((a) => distanciaAteCaixa(l.lat, l.lon, a) <= LIMITE_LOCAL_KM) || (lugares.length > 0 && ateOBairro(l) <= LIMITE_BAIRRO_KM)),
+      ((ponto != null && distanciaKm(ponto.lat, ponto.lon, l.lat, l.lon) <= LIMITE_CNES_KM) ||
+        validos.some((a) => distanciaAteCaixa(l.lat, l.lon, a) <= LIMITE_LOCAL_KM) ||
+        (lugares.length > 0 && ateOBairro(l) <= LIMITE_BAIRRO_KM)),
   );
+  // Vários candidatos: fica o mais perto do ponto do CNES (o erro costuma ser pequeno).
+  const local = ponto ? candidatos.sort((a, b) => distanciaKm(ponto.lat, ponto.lon, a.lat, a.lon) - distanciaKm(ponto.lat, ponto.lon, b.lat, b.lon))[0] : candidatos[0];
   if (local) {
     const d = ponto ? distanciaKm(ponto.lat, ponto.lon, local.lat, local.lon) : null;
     if (d != null && d <= FOLGA_LOCAL_KM) return { acao: 'manter', distancia: d };
