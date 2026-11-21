@@ -54,7 +54,7 @@ type Ficha = {
 /** O que a busca pediu ao mapa: enquadrar um município ou partir de um ponto (localização ou CEP). */
 export type Alvo =
   | { tipo: 'municipio'; id: number; nome: string }
-  | { tipo: 'ponto'; lat: number; lon: number; rotulo: string; origem: 'gps' | 'cep' | 'bairro'; aproximado?: boolean }
+  | { tipo: 'ponto'; lat: number; lon: number; rotulo: string; origem: 'gps' | 'cep' | 'bairro'; aproximado?: boolean; /** nome do município (só para bairro) */ municipio?: string }
   | null;
 type Origem = Extract<Alvo, { tipo: 'ponto' }>;
 /** Para onde o mapa voa (unidade escolhida na lista). */
@@ -234,6 +234,38 @@ function ContornoMunicipio({ id, margem = SEM_MARGEM }: { id: number | null; mar
       camada?.remove();
     };
   }, [id, mapa]);
+  return null;
+}
+
+// Bairro escolhido: desenha o contorno do bairro (OpenStreetMap) e enquadra o bairro inteiro, como no município.
+// Se não houver contorno, avisa (aoFalhar) e o mapa enquadra as unidades do bairro.
+function ContornoBairro({ bairro, margem = SEM_MARGEM, aoFalhar, aoAchar }: { bairro: Origem | null; margem?: Margem; aoFalhar: () => void; /** centro do contorno: a lista passa a contar a distância a partir dele */ aoAchar: (lat: number, lon: number) => void }) {
+  const mapa = useMap();
+  const chave = bairro ? `${bairro.rotulo}|${bairro.municipio}` : '';
+  useEffect(() => {
+    if (!bairro) return;
+    const controle = new AbortController();
+    let camada: L.GeoJSON | null = null;
+    const q = new URLSearchParams({ nome: bairro.rotulo, municipio: bairro.municipio ?? '', lat: String(bairro.lat), lon: String(bairro.lon) });
+    fetch(`/api/bairros/contorno?${q}`, { signal: controle.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((d) => {
+        if (!d.dados) return aoFalhar();
+        camada = L.geoJSON(d.dados.geometria, {
+          interactive: false,
+          style: { color: '#14283A', weight: 2.5, dashArray: '6 6', fillColor: '#E8A33D', fillOpacity: 0.12 },
+        }).addTo(mapa);
+        const centro = camada.getBounds().getCenter();
+        aoAchar(centro.lat, centro.lng);
+        mapa.flyToBounds(camada.getBounds(), { paddingTopLeft: [24 + (margem.esq ?? 0), margem.topo + 8], paddingBottomRight: [24, margem.base + 8], animate: !prefereMenosMovimento(), duration: 0.8 });
+      })
+      .catch((e) => e.name !== 'AbortError' && aoFalhar());
+    return () => {
+      controle.abort();
+      camada?.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave, mapa]);
   return null;
 }
 
@@ -443,6 +475,8 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
   const [origem, setOrigem] = useState<Origem | null>(null);
   const [municipioId, setMunicipioId] = useState<number | null>(null);
   const [cheia, setCheia] = useState(false);
+  // Bairro sem contorno no OpenStreetMap: o mapa enquadra as unidades do bairro e mostra o ponto.
+  const [bairroSemContorno, setBairroSemContorno] = useState(false);
   const local = useLocalizacao();
   // Na tela larga a lista "Mais perto" vira um painel sobre o mapa.
   const sobreMapa = useTelaLarga();
@@ -465,6 +499,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
       setMunicipioId(alvo.id);
     } else {
       setMunicipioId(null);
+      setBairroSemContorno(false);
       setOrigem(alvo);
     }
   }, [alvo]);
@@ -556,7 +591,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
               : `mt-2 min-w-0 ${cheia ? 'max-h-[30vh] overflow-auto' : ''}`
           }>
             <h3 id="titulo-perto" className="px-1 font-titulo text-lg">
-              Mais perto {origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}
+              {origem.origem === 'bairro' ? `Unidades em ${origem.rotulo} e perto` : `Mais perto ${origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}`}
               {origem.aproximado && <span className="ml-2 font-texto text-xs text-texto-sec">(posição aproximada: centro do município)</span>}
             </h3>
             {/* minmax(0,1fr) e min-w-0: nomes longos são cortados com "..." em vez de alargar a página. */}
@@ -608,7 +643,9 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
             {resp && <CamadaPins pontos={visiveisPorFiltro} aoEscolher={(c) => escolher(c)} aoMover={aoMover} />}
             <Voar destino={destino} margem={ficha || carregandoFicha ? { ...margem, base: emApp && !emPainel ? 300 : margem.base } : margem} />
             <ContornoMunicipio id={municipioId} margem={margem} />
-            <MarcadorOrigem origem={origem} perto={perto} margem={margem} />
+            {/* Bairro com contorno: o destaque é o contorno; o ponto e o enquadramento pelas unidades ficam para os outros casos. */}
+            <ContornoBairro bairro={origem?.origem === 'bairro' && !bairroSemContorno ? origem : null} margem={margem} aoFalhar={() => setBairroSemContorno(true)} aoAchar={(lat, lon) => setOrigem((o) => (o?.origem === 'bairro' ? { ...o, lat, lon } : o))} />
+            <MarcadorOrigem origem={origem?.origem === 'bairro' && !bairroSemContorno ? null : origem} perto={perto} margem={margem} />
             <PinDestaque ficha={ficha} />
             <AjustarTamanho cheia={cheia} />
           </MapContainer>
@@ -647,7 +684,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
             <section aria-labelledby="titulo-perto">
               <div className="flex items-center justify-between gap-2">
                 <h3 id="titulo-perto" className="font-titulo text-base">
-                  Mais perto {origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}
+                  {origem.origem === 'bairro' ? `Unidades em ${origem.rotulo} e perto` : `Mais perto ${origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}`}
                 </h3>
                 <button type="button" onClick={() => { setOrigem(null); setVerTodasPerto(false); }} className="-my-1 -mr-2 grid min-h-11 min-w-11 place-items-center text-lg text-texto-sec" aria-label="Limpar a busca por proximidade">
                   ×

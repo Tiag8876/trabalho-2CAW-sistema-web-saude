@@ -17,3 +17,27 @@ export async function obterBairros(): Promise<BairroLista[]> {
   );
   return linhas.map((b) => [b.nome, b.municipio_id, b.lat, b.lon, b.n]);
 }
+
+type Geometria = { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown };
+const KM_POR_GRAU = 111;
+
+/** Contorno do bairro no OpenStreetMap (Nominatim), para destacar o bairro no mapa. Fonte de apoio, não governamental.
+ *  Só aceita um polígono de bairro que fique junto do ponto de referência (as unidades daquele bairro): evita bairro de mesmo nome em outra cidade. */
+export async function contornoDoBairro(nome: string, municipio: string, lat: number, lon: number): Promise<Geometria | null> {
+  const url = `https://nominatim.openstreetmap.org/search?${new URLSearchParams({
+    format: 'jsonv2', limit: '6', countrycodes: 'br', polygon_geojson: '1', polygon_threshold: '0.0002', q: `${nome}, ${municipio}, RJ`,
+  })}`;
+  const r = await fetch(url, { signal: AbortSignal.timeout(6000), headers: { accept: 'application/json', 'user-agent': 'mapa-saude-academico/1.0' } });
+  if (!r.ok) return null;
+  const lista = (await r.json()) as { category: string; boundingbox: string[]; geojson?: Geometria }[];
+  for (const a of lista) {
+    if (a.category !== 'boundary' && a.category !== 'place') continue;
+    if (a.geojson?.type !== 'Polygon' && a.geojson?.type !== 'MultiPolygon') continue;
+    const [sul, norte, oeste, leste] = a.boundingbox.map(Number);
+    const tamanho = Math.max(norte - sul, leste - oeste) * KM_POR_GRAU;
+    // Distância (aproximada, em km) do ponto de referência até a caixa do polígono.
+    const fora = Math.hypot(Math.max(sul - lat, 0, lat - norte), Math.max(oeste - lon, 0, lon - leste)) * KM_POR_GRAU;
+    if (fora <= 3 && tamanho <= 40) return a.geojson;
+  }
+  return null;
+}

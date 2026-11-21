@@ -112,9 +112,9 @@ export function Inicio() {
   };
   // Município escolhido na busca: o mapa enquadra o município inteiro, com o contorno do IBGE.
   // Bairro escolhido na busca: o mapa vai ao ponto do bairro e lista as unidades mais próximas dele.
-  const escolherBairro = (b: { nome: string; lat: number; lon: number }) => {
+  const escolherBairro = (b: { nome: string; municipio: string; lat: number; lon: number }) => {
     setAviso(null);
-    setAlvo({ tipo: 'ponto', lat: b.lat, lon: b.lon, rotulo: b.nome, origem: 'bairro' });
+    setAlvo({ tipo: 'ponto', lat: b.lat, lon: b.lon, rotulo: b.nome, origem: 'bairro', municipio: b.municipio });
     irAoMapa();
   };
   const escolher = (m: { id: number; nome: string }) => {

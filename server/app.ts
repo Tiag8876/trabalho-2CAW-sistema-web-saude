@@ -8,7 +8,7 @@ import { bancoConfigurado, consultar } from './db.js';
 import { bairrosAmostra, DATA_AMOSTRA, municipiosAmostra, panoramaAmostra, resumoAmostra, unidadesAmostra, type Municipio } from './amostra.js';
 import { obterPanorama, obterResumo } from './panorama.js';
 import { consultarCep, ErroCep } from './cep.js';
-import { CAMPOS_BAIRRO, obterBairros, type BairroLista } from './bairros.js';
+import { CAMPOS_BAIRRO, contornoDoBairro, obterBairros, type BairroLista } from './bairros.js';
 import { CAMPOS_PONTO, obterPontosMapa, obterUnidade, type FichaUnidade, type PontoMapa } from './unidades.js';
 import { nomeBusca } from '../shared/texto.js';
 
@@ -208,6 +208,24 @@ app.get('/api/bairros', async (_req, res) => {
     cache(res, 'offline');
     res.json({ modo: 'offline', fonte: { nome: fonte, atualizado_em: bairrosAmostra.atualizado_em }, contem_dados_teste: false, campos: CAMPOS_BAIRRO, dados: bairrosAmostra.dados as BairroLista[] });
   }
+});
+
+// Contorno de um bairro (OpenStreetMap), para o mapa destacar o bairro escolhido na busca. Sem contorno: dados null.
+app.get('/api/bairros/contorno', async (req, res) => {
+  const nome = String(req.query.nome ?? '').trim().slice(0, 60);
+  const municipio = String(req.query.municipio ?? '').trim().slice(0, 60);
+  const lat = Number(req.query.lat);
+  const lon = Number(req.query.lon);
+  const noRj = lat > -23.5 && lat < -20.7 && lon > -44.95 && lon < -40.9;
+  if (nome.length < 3 || municipio.length < 3 || !noRj) return res.status(400).json({ erro: 'Informe nome, municipio, lat e lon do bairro.' });
+  let geometria = null;
+  try {
+    geometria = await contornoDoBairro(nome, municipio, lat, lon);
+  } catch {
+    /* OpenStreetMap fora do ar: o mapa só enquadra as unidades do bairro */
+  }
+  res.set('Cache-Control', geometria ? 'public, s-maxage=604800, stale-while-revalidate=2592000' : 'public, s-maxage=300');
+  res.json({ fonte: { nome: 'OpenStreetMap (apoio, não governamental)' }, dados: geometria ? { geometria } : null });
 });
 
 // Todas as unidades com localização, no formato compacto [cnes, nome, lat, lon, categoria, município] (mapa).
