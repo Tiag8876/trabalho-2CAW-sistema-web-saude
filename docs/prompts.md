@@ -144,3 +144,10 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
 **O que foi feito (celular):** o selo acadêmico saiu do topo (segue no rodapé da página); o aviso offline virou uma linha fina ("Dados de 18/11/2026 (modo offline).") em vez de um bloco de 3 linhas; busca mais baixa com botão só de seta; filtros em pílulas de 34 px (área de toque de 44 px); folha de baixo só com a pergunta e o botão (114 px de altura); fonte e faixa do SAMU em uma linha pequena. Mapa livre na abertura: de ~45% para 47–66% da tela, conforme o aparelho.
 
 **Banco em tempo real:** a Vercel responde `banco: nao_configurado` e não há `DATABASE_URL` nesta máquina. O usuário escolheu criar o banco Neon pela aba Storage da Vercel; a carga no Neon depende de ele criar o banco e passar a `DATABASE_URL` para este ambiente.
+
+## 15. Banco de produção no ar: Neon carregado (21/11/2026)
+**Pedido:** "Eu já criei o banco. Agora é só você fazer a conexão. E já está conectado na Vercel." O usuário colou a conexão no chat (depois de duas tentativas com o endereço do Neon Auth, que não serve para isso).
+
+**O que foi feito:** as 3 migrations foram aplicadas no Neon e os dados reais foram copiados do banco local (as mesmas linhas geradas por `carga:ibge` e `carga:cnes`): 92 municípios, 92 malhas, 10 tipos, 3.038 unidades (3.037 com localização, 0 de teste, 0 particulares sem SUS) e 552 contagens. Produção conferida com curl: todas as rotas respondem `modo: "online"` (resumo 0,5 s; mapa 0,7 s; primeira chamada com o banco "dormindo" 1,8 s).
+
+**Correção no caminho:** esta máquina não alcança a porta 5432 do Neon (só sai por HTTPS), então `db:migrar` e `carga:*` não conectam direto. Solução: `scripts/copiar-para-neon.mjs` (`npm run neon:copiar`), que usa a API SQL do Neon em HTTPS e grava tudo numa transação só. A conexão foi usada só em variável de ambiente, nunca gravada no repositório. **Pendência do usuário:** trocar a senha do banco no Neon, porque ela passou pelo chat.

@@ -72,6 +72,7 @@ Bussolinha redonda com rosto, agulha âmbar como topete, SVG com partes animáve
 - O `fetch` do Node só passa pelo proxy desta máquina com `NODE_USE_ENV_PROXY=1` (já está nos scripts `carga:*`).
 - Postgres local: `service postgresql start`; banco `bussola`, usuário/senha `postgres`/`postgres`; `.env` com `DATABASE_URL` local.
 - Ordem da carga: `npm run db:migrar` → `npm run carga:ibge` (grava também a malha dos municípios; rodar de novo depois de aplicar a migration 003 em qualquer banco, inclusive no Neon) → `npm run carga:cnes -- --baixar` → `npm run amostras:gerar` (atualiza o plano B do resumo e do mapa). Dados de teste: `npm run seed:teste` / `npm run seed:limpar`.
+- **Produção (Neon, carregado em 21/11/2026):** esta máquina não alcança a porta 5432 do Neon, só HTTPS. Para atualizar a produção: carregar o banco local e rodar `NEON_URL='postgresql://…' npm run neon:copiar` (copia só dados reais, numa transação). A conexão vem do usuário e nunca é gravada em arquivo. Dados de teste nunca vão para o Neon.
 - Regra de busca única em `shared/texto.ts` (`nomeBusca`): usar sempre essa, no back e no front.
 - Os testes que usam o banco local rodam um arquivo por vez (`vitest.config.ts`).
 
