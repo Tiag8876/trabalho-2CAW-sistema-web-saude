@@ -111,6 +111,12 @@ export function Inicio() {
   const irAoMapa = () => {
   };
   // Município escolhido na busca: o mapa enquadra o município inteiro, com o contorno do IBGE.
+  // Bairro escolhido na busca: o mapa vai ao ponto do bairro e lista as unidades mais próximas dele.
+  const escolherBairro = (b: { nome: string; lat: number; lon: number }) => {
+    setAviso(null);
+    setAlvo({ tipo: 'ponto', lat: b.lat, lon: b.lon, rotulo: b.nome, origem: 'bairro' });
+    irAoMapa();
+  };
   const escolher = (m: { id: number; nome: string }) => {
     setAviso(null);
     setAlvo({ tipo: 'municipio', id: m.id, nome: m.nome });
@@ -174,7 +180,7 @@ export function Inicio() {
                 modo="app"
                 alvo={alvo}
                 aviso={aviso}
-                topo={<BuscaMunicipio compacta aoEscolher={escolher} aoBuscarCep={buscarCep} rotuloBotao={buscandoCep ? '...' : 'Buscar'} />}
+                topo={<BuscaMunicipio compacta aoEscolher={escolher} aoEscolherBairro={escolherBairro} aoBuscarCep={buscarCep} rotuloBotao={buscandoCep ? '...' : 'Buscar'} />}
               />
             </Suspense>
           ) : (
@@ -183,80 +189,34 @@ export function Inicio() {
         </section>
       )}
 
-      {/* ---------------- Computador: busca + mapa interativo lado a lado, na altura da tela ---------------- */}
+      {/* ---------------- Computador: o mapa é a seção inteira; busca, filtros e resultado num painel sobre ele ---------------- */}
       {larga && (
-      <section
-        ref={primeira}
-        aria-labelledby="titulo-inicio"
-        style={alturaTela ? { height: alturaTela } : undefined}
-        className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] items-start gap-10 px-4 pb-16 pt-8 sm:pt-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-stretch lg:gap-12 lg:pb-4 lg:pt-5"
-      >
-        <div className="min-w-0 lg:self-center" {...(grifado ? { 'data-revelado': '' } : {})}>
-          <p className="sobretitulo flex items-center gap-2">
-            Guia de bolso da saúde pública · RJ <Seta />
-          </p>
-          <h1 id="titulo-inicio" className="titulo-display mt-3">
-            Qual <Grifo>porta</Grifo> do SUS você procura hoje?
-          </h1>
-          <p className="mt-5 max-w-lg text-lg text-texto-sec">
-            Diga onde você está e o que precisa. A gente mostra o tipo de unidade certo e onde ela fica, nos {resumo.municipios} municípios do estado.
-          </p>
-          <div className="mt-7 max-w-xl">
-            <BuscaMunicipio aoEscolher={escolher} aoBuscarCep={buscarCep} rotuloBotao={buscandoCep ? 'Buscando...' : 'Buscar'} />
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <button
-                type="button"
-                onClick={usarLocalizacao}
-                disabled={local.estado === 'pedindo'}
-                className="inline-flex min-h-11 items-center gap-2 rounded-campo border-[1.5px] border-texto px-3.5 font-semibold transition-[scale] duration-150 active:scale-[0.97] disabled:opacity-60"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                </svg>
-                {local.estado === 'pedindo' ? 'Localizando...' : 'Usar minha localização'}
-              </button>
-              <span className="text-sm text-texto-sec">Ela fica só no seu aparelho.</span>
-            </div>
-            <p className="mt-2 min-h-5 text-sm text-urgencia-texto" role="status" aria-live="polite">
-              {aviso ?? local.erro ?? ''}
-            </p>
-          </div>
-          <ul className="mt-6 flex flex-wrap gap-2 lg:[@media(max-height:780px)]:hidden" aria-label="As cinco portas do SUS">
-            {PORTAS.map((p) => (
-              <li key={p.categoria}>
-                <a
-                  href={`#porta-${p.categoria}`}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-pilula border-[1.5px] border-borda bg-superficie py-1.5 pl-2.5 pr-3.5 text-[15px] font-semibold text-texto no-underline transition-[scale,border-color] duration-150 hover:border-texto active:scale-[0.97]"
-                >
-                  <IconeCategoria categoria={p.categoria} tamanho={18} />
-                  {p.titulo}
-                </a>
-              </li>
-            ))}
-          </ul>
-          {/* O Norte ensina a usar o mapa ao lado (só na tela larga, onde o mapa está à direita). */}
-          <div className="mt-8 hidden items-end gap-3 lg:flex [@media(max-height:900px)]:!hidden">
-            <Norte estado="acenando" tamanho={92} seguirCursor decorativo />
-            <p className="relative mb-6 max-w-[15rem] rounded-cartao border-[1.5px] border-borda bg-superficie px-3.5 py-2.5 text-sm text-texto-sec">
-              Busque seu município ou aproxime o mapa e toque numa unidade para ver endereço, horário e como chegar. →
-            </p>
-          </div>
-        </div>
-
-        <div id="mapa" className="relative min-w-0 scroll-mt-24 lg:h-full lg:min-h-0">
-          <h2 className="sr-only">Mapa interativo das unidades de saúde do estado</h2>
+        <section id="mapa" ref={primeira} aria-labelledby="titulo-inicio" style={{ height: alturaTela ?? '80dvh' }} className="relative border-b-[1.5px] border-texto">
           {montarMapa ? (
-            <Suspense fallback={<div className="impresso grid h-[520px] place-items-center rounded-campo sm:h-[600px] lg:h-full"><Carregando texto="Abrindo o mapa..." /></div>}>
-              <MapaUnidades alvo={alvo} />
+            <Suspense fallback={<div className="grid h-full place-items-center bg-superficie-2"><Carregando texto="Abrindo o mapa..." /></div>}>
+              <MapaUnidades
+                modo="painel"
+                alvo={alvo}
+                aviso={aviso}
+                cabecalho={
+                  <header>
+                    <p className="sobretitulo text-[13px] [@media(max-height:800px)]:hidden">Guia de bolso da saúde pública · RJ</p>
+                    <h1 id="titulo-inicio" className="mt-0.5 font-titulo text-[26px] leading-[1.12]">
+                      Qual <Grifo>porta</Grifo> do SUS você procura hoje?
+                    </h1>
+                    <p className="mt-1 text-[13px] leading-snug text-texto-sec [@media(max-height:800px)]:hidden">Busque seu município, bairro ou CEP, ou toque numa unidade no mapa para ver endereço, horário e como chegar.</p>
+                  </header>
+                }
+                topo={<BuscaMunicipio compacta aoEscolher={escolher} aoEscolherBairro={escolherBairro} aoBuscarCep={buscarCep} rotuloBotao={buscandoCep ? '...' : 'Buscar'} />}
+              />
             </Suspense>
           ) : (
-            <div className="impresso grid h-[520px] place-items-center rounded-campo sm:h-[600px] lg:h-full">
+            <div className="grid h-full place-items-center bg-superficie-2">
+              <h1 id="titulo-inicio" className="sr-only">Bússola SUS: qual porta do SUS você procura hoje?</h1>
               <Carregando texto="Abrindo o mapa..." />
             </div>
           )}
-        </div>
-      </section>
+        </section>
       )}
 
       {/* ---------------- As cinco portas ---------------- */}

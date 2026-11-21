@@ -6,6 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { fecharPool, consultar } from '../server/db.js';
 import { obterPanorama, obterResumo } from '../server/panorama.js';
 import { obterTodasFichas } from '../server/unidades.js';
+import { obterBairros } from '../server/bairros.js';
 
 const [carga] = await consultar<{ data: string }>(
   `select to_char(arquivo_modificado_em at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as data
@@ -24,5 +25,8 @@ writeFileSync('data/amostra/panorama_rj.json', JSON.stringify({ ...cabecalho, ..
 // Fichas das unidades (dados públicos dos estabelecimentos, sem razão social, CNPJ nem e-mail).
 const fichas = await obterTodasFichas();
 writeFileSync('data/amostra/unidades_rj.json', JSON.stringify({ ...cabecalho, dados: fichas }));
-console.log(`Amostras geradas: resumo (${resumo.total} unidades), panorama (${panorama.municipios.length} municípios, ${panorama.pontos.length} pontos) e ${fichas.length} fichas. Dados de ${carga.data}.`);
+// Bairros para a busca (nome, município, ponto médio das unidades e quantidade).
+const bairros = await obterBairros();
+writeFileSync('data/amostra/bairros_rj.json', JSON.stringify({ ...cabecalho, dados: bairros }));
+console.log(`Amostras geradas: ${bairros.length} bairros, resumo (${resumo.total} unidades), panorama (${panorama.municipios.length} municípios, ${panorama.pontos.length} pontos) e ${fichas.length} fichas. Dados de ${carga.data}.`);
 await fecharPool();

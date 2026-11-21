@@ -91,3 +91,11 @@ export function consultaBairro(bairro: string, municipio: string) {
   const nome = bairro.trim();
   return { chave: `bairro|${nome}|${municipio}`, parametros: { q: `${nome}, ${municipio}, RJ` } };
 }
+
+// Siglas e códigos que o CNES põe no nome e que o mapa não usa ("SMS CF Fulano Ap 10" → "CF Fulano").
+const SIGLAS_NOME = /\b(SMS|SES RJ|SES|AP \d+|RJ)\b/gi;
+/** Busca pelo nome do próprio estabelecimento (hospital, UPA, clínica) no município. */
+export function consultaNome(nome: string, municipio: string) {
+  const limpo = nome.replace(SIGLAS_NOME, ' ').replace(/\s+/g, ' ').trim();
+  return { chave: `nome|${limpo}|${municipio}`, parametros: { q: `${limpo}, ${municipio}, RJ` } };
+}

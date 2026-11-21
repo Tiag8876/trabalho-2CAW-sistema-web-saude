@@ -199,14 +199,14 @@
 }
 
 /* ---------- Mapa de verdade (Leaflet) no estilo papel ---------- */
-/* Os blocos do OpenStreetMap ganham um tom de papel; no escuro, são invertidos para "mapa à noite". */
+/* Mapa-base claro e limpo (OpenFreeMap, sem ícones de comércio), para os pins das unidades aparecerem. */
 .mapa-papel { background: var(--c-superficie-2); font-family: var(--font-texto); }
-.mapa-papel .leaflet-tile-pane { filter: sepia(0.22) saturate(0.75) brightness(1.03); }
-[data-tema='escuro'] .mapa-papel .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.92) saturate(0.6); }
+/* Zoom contínuo: os blocos não fazem o "fade" de entrada (era o que parecia um flash a cada passo). */
+.mapa-papel .leaflet-tile { transition: none !important; opacity: 1 !important; }
 .mapa-papel .leaflet-control-zoom { border: 1.5px solid var(--c-texto); border-radius: 8px; box-shadow: 3px 3px 0 var(--c-texto); overflow: hidden; }
 .mapa-papel .leaflet-control-zoom a { width: 40px; height: 40px; line-height: 38px; font-size: 20px; color: var(--c-texto); background: var(--c-superficie); }
 .mapa-papel .leaflet-control-attribution { background: rgb(255 255 255 / 0.85); font-size: 11px; }
-.pin-unidade { filter: drop-shadow(0 1px 1.5px rgb(20 40 58 / 0.45)); transition: transform 0.15s ease-out; }
+.pin-unidade { filter: drop-shadow(0 1px 2px rgb(20 40 58 / 0.6)); transition: transform 0.15s ease-out; }
 .pin-unidade:hover, .pin-unidade:focus-visible { transform: scale(1.25); z-index: 1000 !important; }
 .pin-unidade--destaque { filter: drop-shadow(0 0 0 #e8a33d) drop-shadow(0 0 6px rgb(232 163 61 / 0.9)); }
 /* Grupo de unidades próximas: bolinha de papel com o número no centro, borda de tinta e um anel tracejado. */
@@ -217,6 +217,8 @@
 .grupo-unidades:hover { background: #f6dfb4; }
 /* No celular (modo app) o zoom é pelo gesto de pinça: os botões + e − saem para dar lugar à busca. */
 .mapa-app .leaflet-control-zoom { display: none; }
+[data-tema='escuro'] .mapa-papel .leaflet-control-attribution { background: rgb(20 26 33 / 0.85); color: #ede7dc; }
+[data-tema='escuro'] .mapa-papel .leaflet-control-attribution a { color: #9cc7ee; }
 /* Rótulo fixo do ponto de partida ("Você está aqui" / CEP). */
 .leaflet-tooltip.rotulo-origem { background: #1f5f99; color: #fff; border: 0; border-radius: 999px; padding: 3px 10px;
   font: 700 12px/1.3 var(--font-texto); box-shadow: 2px 2px 0 #14283a; }

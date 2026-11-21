@@ -14,9 +14,7 @@
       (function () {
         var tema = null;
         try { tema = localStorage.getItem('bussola-tema'); } catch (e) {}
-        if (tema !== 'claro' && tema !== 'escuro') {
-          tema = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
-        }
+        if (tema !== 'escuro') tema = 'claro'; // o padrão é o claro; escuro só se a pessoa escolheu
         document.documentElement.dataset.tema = tema;
         document.documentElement.classList.add('js'); // ativa a revelação ao rolar (sem JS, tudo aparece)
       })();

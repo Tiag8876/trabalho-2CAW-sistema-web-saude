@@ -3,8 +3,8 @@
 // Uso: npm run carga:conferir (depois da carga:cnes). Com "-- --simular" só mostra o que faria, sem gravar.
 import './lib/env.js';
 import { obterPool, fecharPool } from '../server/db.js';
-import { decidir, dentroDaMalha, LIMITE_KM, type Malha } from './lib/conferencia.js';
-import { CacheGeocode, consultaBairro, consultaCep, consultaLivre, consultaRua, type Achado } from './lib/geocode.js';
+import { decidir, dentroDaMalha, mesmoEstabelecimento, LIMITE_KM, type Malha } from './lib/conferencia.js';
+import { CacheGeocode, consultaBairro, consultaCep, consultaLivre, consultaNome, consultaRua, type Achado } from './lib/geocode.js';
 
 const simular = process.argv.includes('--simular');
 const pool = obterPool();
@@ -13,7 +13,7 @@ const pool = obterPool();
 if (!simular)
   await pool.query(
     `update unidades set lat = lat_cnes, lon = lon_cnes, tem_localizacao = lat_cnes is not null, localizacao_origem = 'cnes', lat_cnes = null, lon_cnes = null
-     where localizacao_origem = 'endereco' and is_teste = false`,
+     where localizacao_origem <> 'cnes' and is_teste = false`,
   );
 
 type Unidade = { id: number; cnes: string; nome: string; logradouro: string | null; numero: string | null; bairro: string | null; cep: string | null; municipio: string; municipio_id: number; lat: number | null; lon: number | null; origem: string };
@@ -44,7 +44,7 @@ async function achar(u: Unidade): Promise<Achado[]> {
 }
 
 // 2) Decidir unidade por unidade.
-const mover: { u: Unidade; lat: number; lon: number; distancia: number | null }[] = [];
+const mover: { u: Unidade; lat: number; lon: number; distancia: number | null; origem: string }[] = [];
 let manter = 0;
 let semResposta = 0;
 let duvidoso = 0;
@@ -55,16 +55,22 @@ for (const u of unidades) {
   const malha = malhas.get(u.municipio_id);
   const ponto = u.lat != null && u.lon != null ? { lat: u.lat, lon: u.lon } : null;
   const noMunicipio = (lat: number, lon: number) => (malha ? dentroDaMalha(malha, lat, lon) : false);
-  let d = decidir(ponto, achados, { bairro: u.bairro, municipio: u.municipio }, noMunicipio);
-  // Longe do endereço: antes de mexer, pergunta onde fica o bairro do cadastro (prova independente).
-  if (d.acao !== 'manter' && d.acao !== 'sem_resposta' && u.bairro) {
+  const n = consultaNome(u.nome, u.municipio);
+  const locais = await cache.buscar(n.chave, n.parametros);
+  const contexto = { bairro: u.bairro, municipio: u.municipio, nome: u.nome, locais };
+  let d = decidir(ponto, achados, contexto, noMunicipio);
+  // Antes de mexer (ou de desistir de um estabelecimento com o mesmo nome), pergunta onde fica o bairro do cadastro: prova independente.
+  const temHomonimo = locais.some((l) => mesmoEstabelecimento(l, u.nome));
+  const jaNoLocal = d.acao === 'mover' && d.origem === 'estabelecimento';
+  const precisaDoBairro = d.acao === 'duvidoso' || (d.acao === 'mover' && d.origem === 'endereco') || (temHomonimo && !jaNoLocal && !(d.acao === 'manter' && d.distancia <= 0.15));
+  if (u.bairro && precisaDoBairro) {
     const b = consultaBairro(u.bairro, u.municipio);
-    d = decidir(ponto, achados, { bairro: u.bairro, municipio: u.municipio, lugaresDoBairro: await cache.buscar(b.chave, b.parametros) }, noMunicipio);
+    d = decidir(ponto, achados, { ...contexto, lugaresDoBairro: await cache.buscar(b.chave, b.parametros) }, noMunicipio);
   }
   if (d.acao === 'manter') manter++;
   else if (d.acao === 'sem_resposta') semResposta++;
   else if (d.acao === 'duvidoso') duvidoso++;
-  else mover.push({ u, lat: d.lat, lon: d.lon, distancia: d.distancia });
+  else mover.push({ u, lat: d.lat, lon: d.lon, distancia: d.distancia, origem: d.origem });
 }
 cache.salvar();
 
@@ -75,8 +81,8 @@ if (!simular) {
     await cliente.query('begin');
     for (const m of mover)
       await cliente.query(
-        `update unidades set lat_cnes = lat, lon_cnes = lon, lat = $2, lon = $3, tem_localizacao = true, localizacao_origem = 'endereco' where id = $1`,
-        [m.u.id, m.lat, m.lon],
+        `update unidades set lat_cnes = lat, lon_cnes = lon, lat = $2, lon = $3, tem_localizacao = true, localizacao_origem = $4 where id = $1`,
+        [m.u.id, m.lat, m.lon, m.origem],
       );
     await cliente.query('commit');
   } catch (e) {
@@ -89,10 +95,11 @@ if (!simular) {
 
 console.log(`${simular ? 'SIMULAÇÃO: ' : ''}${unidades.length} unidades conferidas (limite de ${LIMITE_KM} km)`);
 console.log(`  ponto do CNES confirmado pelo endereço: ${manter}`);
-console.log(`  pin movido para o endereço:             ${mover.length} (${mover.filter((m) => m.distancia == null).length} não tinham ponto)`);
+console.log(`  pin no estabelecimento achado pelo nome: ${mover.filter((m) => m.origem === 'estabelecimento').length}`);
+console.log(`  pin movido para o endereço:             ${mover.filter((m) => m.origem === 'endereco').length} (${mover.filter((m) => m.distancia == null).length} não tinham ponto)`);
 console.log(`  longe, mas endereço fora do bairro do cadastro (fica o CNES): ${duvidoso}`);
 console.log(`  endereço não encontrado (fica o CNES):  ${semResposta}`);
 if (process.argv.includes('--listar'))
   for (const m of mover.sort((a, b) => (b.distancia ?? 0) - (a.distancia ?? 0)))
-    console.log(`${m.u.cnes}\t${m.distancia?.toFixed(1) ?? '-'} km\t${m.u.nome} | ${m.u.logradouro} ${m.u.numero ?? ''}, ${m.u.bairro ?? ''}, ${m.u.municipio} -> ${m.lat.toFixed(5)},${m.lon.toFixed(5)}`);
+    console.log(`${m.u.cnes}\t${m.distancia?.toFixed(2) ?? '-'} km\t${m.origem}\t${m.u.nome} | ${m.u.logradouro} ${m.u.numero ?? ''}, ${m.u.bairro ?? ''}, ${m.u.municipio} -> ${m.lat.toFixed(5)},${m.lon.toFixed(5)}`);
 await fecharPool();

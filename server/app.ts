@@ -5,9 +5,10 @@
 // traz contem_dados_teste: true e o front mostra o aviso "Dados de teste, não são reais".
 import express from 'express';
 import { bancoConfigurado, consultar } from './db.js';
-import { DATA_AMOSTRA, municipiosAmostra, panoramaAmostra, resumoAmostra, unidadesAmostra, type Municipio } from './amostra.js';
+import { bairrosAmostra, DATA_AMOSTRA, municipiosAmostra, panoramaAmostra, resumoAmostra, unidadesAmostra, type Municipio } from './amostra.js';
 import { obterPanorama, obterResumo } from './panorama.js';
 import { consultarCep, ErroCep } from './cep.js';
+import { CAMPOS_BAIRRO, obterBairros, type BairroLista } from './bairros.js';
 import { CAMPOS_PONTO, obterPontosMapa, obterUnidade, type FichaUnidade, type PontoMapa } from './unidades.js';
 import { nomeBusca } from '../shared/texto.js';
 
@@ -192,6 +193,20 @@ app.get('/api/cep/:cep', async (req, res) => {
     const status = e instanceof ErroCep ? e.status : 502;
     res.set('Cache-Control', 'no-store');
     res.status(status).json({ erro: e instanceof ErroCep ? e.message : 'Não foi possível consultar o CEP agora.' });
+  }
+});
+
+// Bairros para a busca, no formato compacto [nome, município, lat, lon, unidades]. Vêm do campo "bairro" do CNES.
+app.get('/api/bairros', async (_req, res) => {
+  const fonte = 'CNES/Ministério da Saúde (bairro informado no cadastro de cada unidade)';
+  try {
+    if (!bancoConfigurado()) throw new Error('sem banco');
+    const dados = await obterBairros();
+    cache(res, 'online');
+    res.json({ modo: 'online', fonte: { nome: fonte, atualizado_em: await dataCnes() }, contem_dados_teste: false, campos: CAMPOS_BAIRRO, dados });
+  } catch {
+    cache(res, 'offline');
+    res.json({ modo: 'offline', fonte: { nome: fonte, atualizado_em: bairrosAmostra.atualizado_em }, contem_dados_teste: false, campos: CAMPOS_BAIRRO, dados: bairrosAmostra.dados as BairroLista[] });
   }
 });
 

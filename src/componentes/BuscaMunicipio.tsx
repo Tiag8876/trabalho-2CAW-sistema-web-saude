@@ -1,19 +1,25 @@
-// Campo de busca de município com autocompletar, no padrão "combobox" da WAI-ARIA:
+// Campo de busca de município e bairro com autocompletar, no padrão "combobox" da WAI-ARIA:
 // setas para cima/baixo navegam pelas sugestões, Enter escolhe, Esc fecha, e o leitor de tela é avisado
 // de quantas sugestões há. A lista dos 92 municípios vem da /api uma vez só; o filtro roda no navegador.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { nomeBusca } from '../../shared/texto';
 import { carregarMunicipios, type MunicipioLista } from '../dominio/municipios';
+import { carregarBairros, type BairroLista } from '../dominio/bairros';
+
+/** Bairro escolhido na busca, já com o nome do município para mostrar. */
+export type BairroEscolhido = BairroLista & { municipio: string };
+type Sugestao = { tipo: 'municipio'; m: MunicipioLista } | { tipo: 'bairro'; b: BairroEscolhido };
 
 // Se a pessoa digitar um CEP (8 números), a busca chama aoBuscarCep em vez de sugerir municípios.
 const E_CEP = /^\s*\d{5}-?\d{3}\s*$/;
 
-type Props = { aoEscolher: (m: MunicipioLista) => void; aoBuscarCep?: (cep: string) => void; rotuloBotao?: string; /** Versão baixa, para ficar sobre o mapa no celular. */ compacta?: boolean };
+type Props = { aoEscolher: (m: MunicipioLista) => void; aoEscolherBairro?: (b: BairroEscolhido) => void; aoBuscarCep?: (cep: string) => void; rotuloBotao?: string; /** Versão baixa, para ficar sobre o mapa no celular. */ compacta?: boolean };
 
-export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explorar', compacta = false }: Props) {
+export function BuscaMunicipio({ aoEscolher, aoEscolherBairro, aoBuscarCep, rotuloBotao = 'Explorar', compacta = false }: Props) {
   const id = useId();
   const [texto, setTexto] = useState('');
   const [lista, setLista] = useState<MunicipioLista[] | null>(null);
+  const [bairros, setBairros] = useState<BairroLista[] | null>(null);
   const [erro, setErro] = useState(false);
   const [aberta, setAberta] = useState(false);
   const [ativo, setAtivo] = useState(0);
@@ -24,24 +30,44 @@ export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explora
     if (lista) return;
     setErro(false); // se falhou antes, tenta de novo
     carregarMunicipios().then(setLista, () => setErro(true));
+    // Os bairros são um extra: se a lista deles falhar, a busca por município continua valendo.
+    if (aoEscolherBairro) carregarBairros().then(setBairros, () => setBairros([]));
   };
 
-  const sugestoes = useMemo(() => {
-    if (!lista || /\d/.test(texto)) return []; // números = CEP: não sugere município
+  const sugestoes = useMemo<Sugestao[]>(() => {
+    if (!lista || /\d/.test(texto)) return []; // números = CEP: não sugere nada
     const q = nomeBusca(texto);
-    if (!q) return lista.slice(0, 6);
-    return lista
+    const comeca = (nome: string) => Number(nomeBusca(nome).startsWith(q));
+    if (!q) return lista.slice(0, 6).map((m) => ({ tipo: 'municipio', m }));
+    const municipios: Sugestao[] = lista
       .filter((m) => nomeBusca(m.nome).includes(q))
-      .sort((a, b) => Number(nomeBusca(b.nome).startsWith(q)) - Number(nomeBusca(a.nome).startsWith(q)))
-      .slice(0, 6);
-  }, [lista, texto]);
+      .sort((a, b) => comeca(b.nome) - comeca(a.nome))
+      .slice(0, 4)
+      .map((m) => ({ tipo: 'municipio', m }));
+    // Bairros só a partir de 3 letras; primeiro os que começam com o texto e têm mais unidades.
+    const nomeDe = new Map(lista.map((m) => [m.id, m.nome]));
+    const dosBairros: Sugestao[] =
+      q.length < 3 || !bairros
+        ? []
+        : bairros
+            .filter((b) => nomeBusca(b.nome).includes(q) && nomeDe.has(b.municipio_id))
+            .sort((a, b) => comeca(b.nome) - comeca(a.nome) || b.unidades - a.unidades)
+            .slice(0, 8 - municipios.length)
+            .map((b) => ({ tipo: 'bairro', b: { ...b, municipio: nomeDe.get(b.municipio_id)! } }));
+    return [...municipios, ...dosBairros];
+  }, [lista, bairros, texto]);
 
   useEffect(() => setAtivo(0), [texto]);
 
-  const escolher = (m: MunicipioLista) => {
-    setTexto(m.nome);
+  const escolher = (x: Sugestao) => {
     setAberta(false);
-    aoEscolher(m);
+    if (x.tipo === 'municipio') {
+      setTexto(x.m.nome);
+      aoEscolher(x.m);
+    } else {
+      setTexto(`${x.b.nome}, ${x.b.municipio}`);
+      aoEscolherBairro?.(x.b);
+    }
   };
 
   const aoTeclar = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -82,7 +108,7 @@ export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explora
   return (
     <form role="search" onSubmit={enviar} className="relative w-full">
       <label htmlFor={`${id}-campo`} className={compacta ? 'sr-only' : 'mb-2 block text-sm font-semibold text-texto'}>
-        Seu município ou CEP
+        Seu município, bairro ou CEP
       </label>
       {/* O anel de foco fica no contorno inteiro do campo (o input em si não tem contorno próprio). */}
       <div className={`impresso flex items-center gap-2 rounded-cartao ${compacta ? 'p-1 pl-3' : 'p-1.5 pl-4'} focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-foco`}>
@@ -100,7 +126,7 @@ export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explora
           aria-autocomplete="list"
           aria-activedescendant={mostrarLista ? `${id}-op-${ativo}` : undefined}
           autoComplete="off"
-          placeholder={compacta ? 'Município ou CEP' : 'Ex.: Niterói ou 24358-080'}
+          placeholder={compacta ? 'Município, bairro ou CEP' : 'Ex.: Niterói, Taquara ou 24358-080'}
           value={texto}
           onFocus={() => {
             preparar();
@@ -125,28 +151,40 @@ export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explora
       <ul
         id={`${id}-lista`}
         role="listbox"
-        aria-label="Municípios sugeridos"
+        aria-label="Municípios e bairros sugeridos"
         hidden={!mostrarLista}
         className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-cartao border border-borda bg-superficie py-2 text-texto shadow-elevada"
       >
-        {sugestoes.map((m, i) => (
+        {sugestoes.map((x, i) => (
           <li
-            key={m.id}
+            key={x.tipo === 'municipio' ? `m${x.m.id}` : `b${x.b.municipio_id}-${x.b.nome}`}
             id={`${id}-op-${i}`}
             role="option"
             aria-selected={i === ativo}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => escolher(m)}
+            onClick={() => escolher(x)}
             onMouseEnter={() => setAtivo(i)}
-            className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 ${i === ativo ? 'bg-superficie-2' : ''}`}
+            className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2 ${i === ativo ? 'bg-superficie-2' : ''}`}
           >
-            <span className="font-semibold">{m.nome}</span>
-            {m.populacao != null && <span className="text-sm text-texto-sec">{new Intl.NumberFormat('pt-BR').format(m.populacao)} hab.</span>}
+            {x.tipo === 'municipio' ? (
+              <>
+                <span className="font-semibold">{x.m.nome}</span>
+                <span className="shrink-0 text-sm text-texto-sec">{x.m.populacao != null ? `${new Intl.NumberFormat('pt-BR').format(x.m.populacao)} hab.` : 'município'}</span>
+              </>
+            ) : (
+              <>
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{x.b.nome}</span>
+                  <span className="block truncate text-xs text-texto-sec">bairro de {x.b.municipio}</span>
+                </span>
+                <span className="shrink-0 text-sm text-texto-sec">{x.b.unidades} {x.b.unidades === 1 ? 'unidade' : 'unidades'}</span>
+              </>
+            )}
           </li>
         ))}
       </ul>
       <p className="sr-only" aria-live="polite">
-        {aberta && lista ? `${sugestoes.length} municípios sugeridos` : ''}
+        {aberta && lista ? `${sugestoes.length} sugestões de município ou bairro` : ''}
       </p>
       {erro && (
         <p className="mt-2 text-sm text-urgencia-texto" role="alert">
