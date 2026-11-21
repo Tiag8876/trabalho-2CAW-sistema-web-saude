@@ -85,3 +85,9 @@ export function consultaLivre(logradouro: string, municipio: string) {
   const nome = semTipoDeVia(logradouro);
   return { chave: `livre|${nome}|${municipio}`, parametros: { q: `${nome}, ${municipio}, RJ` } };
 }
+
+/** Onde fica o bairro do cadastro: serve de prova independente para saber se o endereço achado é mesmo o da unidade. */
+export function consultaBairro(bairro: string, municipio: string) {
+  const nome = bairro.trim();
+  return { chave: `bairro|${nome}|${municipio}`, parametros: { q: `${nome}, ${municipio}, RJ` } };
+}

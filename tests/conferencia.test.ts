@@ -1,6 +1,6 @@
 // Testa a regra que decide se o pin fica no ponto do CNES ou vai para o endereço, e o link "Como chegar".
 import { describe, expect, it } from 'vitest';
-import { decidir, dentroDaMalha, distanciaAteCaixa, type Malha } from '../scripts/lib/conferencia.js';
+import { citaBairro, decidir, dentroDaMalha, distanciaAteCaixa, type Malha } from '../scripts/lib/conferencia.js';
 import { consultaLivre, consultaRua, semTipoDeVia, type Achado } from '../scripts/lib/geocode.js';
 import { linkComoChegar } from '../src/util/rota.js';
 
@@ -9,25 +9,40 @@ const sempre = () => true;
 
 describe('conferência da localização', () => {
   it('mantém o pin quando o ponto do CNES está perto da rua do endereço', () => {
-    expect(decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.903, -43.2)], null, sempre).acao).toBe('manter');
+    expect(decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.903, -43.2)], { bairro: null }, sempre).acao).toBe('manter');
   });
   it('move o pin quando o ponto do CNES está longe de todas as ruas achadas', () => {
-    const d = decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.81, -43.19)], null, sempre);
+    const d = decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.81, -43.19)], { bairro: 'CENTRO' }, sempre);
     expect(d).toMatchObject({ acao: 'mover', lat: -22.81, lon: -43.19 });
   });
-  it('basta um trecho da rua estar perto para manter (ruas compridas vêm em vários trechos)', () => {
-    expect(decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.81, -43.19), rua(-22.901, -43.201)], null, sempre).acao).toBe('manter');
+  it('longe, mas o achado não cita o bairro do cadastro: não mexe (rua de mesmo nome em outro bairro)', () => {
+    expect(decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.81, -43.19, 'Estrada de Botafogo, Botafogo, Cidade')], { bairro: 'COSTA BARROS' }, sempre).acao).toBe('duvidoso');
+    expect(decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.81, -43.19)], { bairro: null }, sempre).acao).toBe('duvidoso');
   });
-  it('ao mover, prefere o trecho que cita o bairro do cadastro', () => {
-    const d = decidir({ lat: -22.5, lon: -43.0 }, [rua(-22.81, -43.19, 'Rua A, Centro, Cidade'), rua(-22.85, -43.3, 'Rua A, Cocotá, Cidade')], 'COCOTA', sempre);
-    expect(d).toMatchObject({ acao: 'mover', lat: -22.85 });
+  it('basta um trecho da rua estar perto para manter (ruas compridas vêm em vários trechos)', () => {
+    expect(decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.81, -43.19), rua(-22.901, -43.201)], { bairro: null }, sempre).acao).toBe('manter');
+  });
+  it('citar o bairro: trecho inteiro do nome, sem contar a rua nem o município; aceita bairro cortado do CNES', () => {
+    expect(citaBairro(rua(0, 0, 'Estrada de Santo Antônio, Zona Rural, Sapucaia'), 'SANTO ANTONIO', 'Sapucaia')).toBe(false);
+    expect(citaBairro(rua(0, 0, 'Rua A, Campos, Campos'), 'CAMPOS', 'Campos')).toBe(false);
+    expect(citaBairro(rua(0, 0, 'Parque X, Cocotá, Rio'), 'COCOTA ILHA DO GOVER', 'Rio')).toBe(true);
+    expect(citaBairro(rua(0, 0, 'Rua A, Morro Azul, Cidade'), 'MORRO DO COCO', 'Cidade')).toBe(false);
+  });
+  it('com o lugar do bairro conhecido, só move para endereço que fica nesse bairro (e escolhe o trecho mais perto dele)', () => {
+    const bairro: Achado = { lat: -22.85, lon: -43.3, caixa: [-22.86, -22.84, -43.31, -43.29], classe: 'place', tipo: 'suburb', nome: 'Cocotá, Cidade' };
+    const longe = rua(-22.6, -43.6, 'Rua A, Cocotá, Cidade');
+    const perto = rua(-22.851, -43.3);
+    expect(decidir({ lat: -22.5, lon: -43.0 }, [longe], { bairro: 'COCOTA', lugaresDoBairro: [bairro] }, sempre).acao).toBe('duvidoso');
+    expect(decidir({ lat: -22.5, lon: -43.0 }, [longe, perto], { bairro: 'COCOTA', lugaresDoBairro: [bairro] }, sempre)).toMatchObject({ acao: 'mover', lat: -22.851 });
+    // resultado que não é lugar (uma rua chamada como o bairro) não serve de prova: vale a regra do nome
+    expect(decidir({ lat: -22.5, lon: -43.0 }, [longe], { bairro: 'COCOTA', lugaresDoBairro: [rua(-22.6, -43.6)] }, sempre).acao).toBe('mover');
   });
   it('ignora achado fora do município e não mexe quando não sobra nenhum', () => {
-    expect(decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.81, -43.19)], null, () => false).acao).toBe('sem_resposta');
-    expect(decidir({ lat: -22.9, lon: -43.2 }, [], null, sempre).acao).toBe('sem_resposta');
+    expect(decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.81, -43.19)], { bairro: null }, () => false).acao).toBe('sem_resposta');
+    expect(decidir({ lat: -22.9, lon: -43.2 }, [], { bairro: null }, sempre).acao).toBe('sem_resposta');
   });
   it('unidade sem ponto no CNES ganha o ponto do endereço', () => {
-    expect(decidir(null, [rua(-22.81, -43.19)], null, sempre)).toMatchObject({ acao: 'mover', distancia: null });
+    expect(decidir(null, [rua(-22.81, -43.19)], { bairro: null }, sempre)).toMatchObject({ acao: 'mover', distancia: null });
   });
   it('distância até a caixa é zero dentro dela', () => {
     expect(distanciaAteCaixa(-22.9, -43.2, rua(-22.9, -43.2))).toBe(0);

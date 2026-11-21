@@ -4,7 +4,7 @@
 import './lib/env.js';
 import { obterPool, fecharPool } from '../server/db.js';
 import { decidir, dentroDaMalha, LIMITE_KM, type Malha } from './lib/conferencia.js';
-import { CacheGeocode, consultaCep, consultaLivre, consultaRua, type Achado } from './lib/geocode.js';
+import { CacheGeocode, consultaBairro, consultaCep, consultaLivre, consultaRua, type Achado } from './lib/geocode.js';
 
 const simular = process.argv.includes('--simular');
 const pool = obterPool();
@@ -47,15 +47,23 @@ async function achar(u: Unidade): Promise<Achado[]> {
 const mover: { u: Unidade; lat: number; lon: number; distancia: number | null }[] = [];
 let manter = 0;
 let semResposta = 0;
+let duvidoso = 0;
 let i = 0;
 for (const u of unidades) {
   const achados = await achar(u);
   if (++i % 200 === 0) console.log(`${i}/${unidades.length} unidades (${cache.consultas} consultas novas)`);
   const malha = malhas.get(u.municipio_id);
   const ponto = u.lat != null && u.lon != null ? { lat: u.lat, lon: u.lon } : null;
-  const d = decidir(ponto, achados, u.bairro, (lat, lon) => (malha ? dentroDaMalha(malha, lat, lon) : false));
+  const noMunicipio = (lat: number, lon: number) => (malha ? dentroDaMalha(malha, lat, lon) : false);
+  let d = decidir(ponto, achados, { bairro: u.bairro, municipio: u.municipio }, noMunicipio);
+  // Longe do endereço: antes de mexer, pergunta onde fica o bairro do cadastro (prova independente).
+  if (d.acao !== 'manter' && d.acao !== 'sem_resposta' && u.bairro) {
+    const b = consultaBairro(u.bairro, u.municipio);
+    d = decidir(ponto, achados, { bairro: u.bairro, municipio: u.municipio, lugaresDoBairro: await cache.buscar(b.chave, b.parametros) }, noMunicipio);
+  }
   if (d.acao === 'manter') manter++;
   else if (d.acao === 'sem_resposta') semResposta++;
+  else if (d.acao === 'duvidoso') duvidoso++;
   else mover.push({ u, lat: d.lat, lon: d.lon, distancia: d.distancia });
 }
 cache.salvar();
@@ -82,6 +90,7 @@ if (!simular) {
 console.log(`${simular ? 'SIMULAÇÃO: ' : ''}${unidades.length} unidades conferidas (limite de ${LIMITE_KM} km)`);
 console.log(`  ponto do CNES confirmado pelo endereço: ${manter}`);
 console.log(`  pin movido para o endereço:             ${mover.length} (${mover.filter((m) => m.distancia == null).length} não tinham ponto)`);
+console.log(`  longe, mas endereço fora do bairro do cadastro (fica o CNES): ${duvidoso}`);
 console.log(`  endereço não encontrado (fica o CNES):  ${semResposta}`);
 if (process.argv.includes('--listar'))
   for (const m of mover.sort((a, b) => (b.distancia ?? 0) - (a.distancia ?? 0)))

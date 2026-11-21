@@ -35,15 +35,45 @@ export function distanciaAteCaixa(lat: number, lon: number, a: Achado): number {
 export type Decisao =
   | { acao: 'manter'; distancia: number }
   | { acao: 'mover'; lat: number; lon: number; distancia: number | null }
+  | { acao: 'duvidoso'; distancia: number }
   | { acao: 'sem_resposta' };
 
-export function decidir(ponto: { lat: number; lon: number } | null, achados: Achado[], bairro: string | null, noMunicipio: (lat: number, lon: number) => boolean): Decisao {
+/** Distância máxima entre o endereço achado e o bairro do cadastro para o endereço ser aceito. */
+export const LIMITE_BAIRRO_KM = 2.5;
+
+export type Contexto = {
+  /** bairro escrito no cadastro */
+  bairro: string | null;
+  municipio?: string;
+  /** onde o OpenStreetMap diz que fica esse bairro (lugares, não ruas) */
+  lugaresDoBairro?: Achado[];
+};
+
+/** O achado cita o bairro do cadastro? Um trecho inteiro do nome (fora a rua e o município) tem de aparecer no bairro.
+ *  O CNES corta e junta nomes ("COCOTA ILHA DO GOVER"), por isso o teste é "o trecho está contido no bairro". */
+export function citaBairro(achado: Achado, bairro: string | null, municipio = ''): boolean {
+  const b = ` ${nomeBusca(bairro ?? '')} `;
+  const cidade = nomeBusca(municipio);
+  return achado.nome
+    .split(',')
+    .slice(1)
+    .map((p) => nomeBusca(p))
+    .some((p) => p.length >= 5 && p !== cidade && b.includes(` ${p} `));
+}
+
+/** Regra: perto do endereço → mantém. Longe → só move se o endereço achado ficar no bairro do cadastro
+ *  (prova independente). Ruas com o mesmo nome existem em vários bairros; sem a prova, mover poderia estragar um pin certo. */
+export function decidir(ponto: { lat: number; lon: number } | null, achados: Achado[], contexto: Contexto, noMunicipio: (lat: number, lon: number) => boolean): Decisao {
   const validos = achados.filter((a) => noMunicipio(a.lat, a.lon));
   if (!validos.length) return { acao: 'sem_resposta' };
   const distancia = ponto ? Math.min(...validos.map((a) => distanciaAteCaixa(ponto.lat, ponto.lon, a))) : null;
   if (distancia != null && distancia <= LIMITE_KM) return { acao: 'manter', distancia };
-  // Ruas compridas aparecem em vários trechos: prefere o trecho que cita o bairro do cadastro.
-  const b = bairro ? nomeBusca(bairro) : '';
-  const escolhido = (b && validos.find((a) => nomeBusca(a.nome).includes(b))) || validos[0];
-  return { acao: 'mover', lat: escolhido.lat, lon: escolhido.lon, distancia };
+  const lugares = (contexto.lugaresDoBairro ?? []).filter((l) => (l.classe === 'place' || l.classe === 'boundary') && noMunicipio(l.lat, l.lon));
+  const ateOBairro = (a: Achado) => Math.min(...lugares.map((l) => distanciaAteCaixa(a.lat, a.lon, l)));
+  const confirmado = lugares.length
+    ? validos.filter((a) => ateOBairro(a) <= LIMITE_BAIRRO_KM).sort((a, b) => ateOBairro(a) - ateOBairro(b))[0]
+    : validos.find((a) => citaBairro(a, contexto.bairro, contexto.municipio));
+  if (confirmado) return { acao: 'mover', lat: confirmado.lat, lon: confirmado.lon, distancia };
+  if (distancia == null) return { acao: 'mover', lat: validos[0].lat, lon: validos[0].lon, distancia };
+  return { acao: 'duvidoso', distancia };
 }
