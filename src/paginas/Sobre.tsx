@@ -33,6 +33,14 @@ export function Sobre() {
             unidades o pin foi colocado no endereço e a ficha avisa "Pin posicionado pelo endereço (aproximado)". Nas demais vale o ponto do CNES. O botão "Como chegar" usa sempre o endereço
             escrito. A busca por CEP também usa o OpenStreetMap para achar o ponto.
           </li>
+          <li>
+            O desenho do mapa (ruas, nomes, água e parques) vem do OpenFreeMap, feito com dados do OpenStreetMap: fonte de apoio, não governamental. Ele não mostra comércio nem outros
+            pontos, para as unidades de saúde aparecerem.
+          </li>
+          <li>
+            A busca por bairro usa o bairro escrito no cadastro de cada unidade no CNES (não existe lista oficial de bairros no IBGE). O ponto do bairro é a média das unidades dele,
+            por isso é aproximado e só aparecem bairros que têm unidade.
+          </li>
           <li>Os dados podem estar desatualizados em relação à situação real de cada unidade. Confirme antes de ir.</li>
           <li>Nenhum dado pessoal é coletado: sem login, sem cookies de rastreio, sem analytics.</li>
         </ul>

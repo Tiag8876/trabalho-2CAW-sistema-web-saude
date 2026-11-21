@@ -36,7 +36,7 @@ type Ficha = {
   logradouro: string | null;
   numero: string | null;
   bairro: string | null;
-  localizacao_origem?: 'cnes' | 'endereco';
+  localizacao_origem?: 'cnes' | 'endereco' | 'estabelecimento';
   cep: string | null;
   telefone: string | null;
   turno: string | null;
@@ -280,7 +280,7 @@ function CamadaBase({ escuro }: { escuro: boolean }) {
       .then(() => {
         if (cancelado) return;
         camada = (L as unknown as { maplibreGL: (o: object) => L.Layer }).maplibreGL({
-          style: `https://tiles.openfreemap.org/styles/${escuro ? 'dark' : 'positron'}`,
+          style: `https://tiles.openfreemap.org/styles/${escuro ? 'fiord' : 'positron'}`,
           attribution: CREDITO_BASE,
         });
         camada.addTo(mapa);
@@ -324,7 +324,7 @@ function PinDestaque({ ficha }: { ficha: Ficha | null }) {
   const mapa = useMap();
   useEffect(() => {
     if (!ficha?.lat || !ficha.lon) return;
-    const m = L.marker([ficha.lat, ficha.lon], { icon: iconePin(ficha.categoria, true), interactive: false, zIndexOffset: 1000 }).addTo(mapa);
+    const m = L.marker([ficha.lat, ficha.lon], { icon: iconePin(ficha.categoria, true), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(mapa);
     return () => {
       m.remove();
     };
@@ -408,7 +408,7 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
           </a>
         )}
         <p className="text-[11px] leading-tight text-texto-sec">
-          CNES {ficha.cnes}. {ficha.localizacao_origem === 'endereco' ? 'Pin posicionado pelo endereço (aproximado).' : 'Confirme o horário antes de ir.'}
+          CNES {ficha.cnes}. {ficha.localizacao_origem === 'endereco' ? 'Pin posicionado pelo endereço (aproximado).' : ficha.localizacao_origem === 'estabelecimento' ? 'Pin conferido no OpenStreetMap.' : 'Confirme o horário antes de ir.'}
         </p>
       </div>
     </article>

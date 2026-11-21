@@ -1,6 +1,6 @@
 // Testa a regra que decide se o pin fica no ponto do CNES ou vai para o endereço, e o link "Como chegar".
 import { describe, expect, it } from 'vitest';
-import { citaBairro, decidir, dentroDaMalha, distanciaAteCaixa, type Malha } from '../scripts/lib/conferencia.js';
+import { citaBairro, decidir, mesmoEstabelecimento, palavrasProprias, dentroDaMalha, distanciaAteCaixa, type Malha } from '../scripts/lib/conferencia.js';
 import { consultaLivre, consultaRua, semTipoDeVia, type Achado } from '../scripts/lib/geocode.js';
 import { linkComoChegar } from '../src/util/rota.js';
 
@@ -36,6 +36,25 @@ describe('conferência da localização', () => {
     expect(decidir({ lat: -22.5, lon: -43.0 }, [longe, perto], { bairro: 'COCOTA', lugaresDoBairro: [bairro] }, sempre)).toMatchObject({ acao: 'mover', lat: -22.851 });
     // resultado que não é lugar (uma rua chamada como o bairro) não serve de prova: vale a regra do nome
     expect(decidir({ lat: -22.5, lon: -43.0 }, [longe], { bairro: 'COCOTA', lugaresDoBairro: [rua(-22.6, -43.6)] }, sempre).acao).toBe('mover');
+  });
+  it('estabelecimento achado pelo nome: precisa ser de saúde, ter o mesmo nome e ficar perto do endereço', () => {
+    const upa: Achado = { lat: -22.8045, lon: -43.1802, caixa: [-22.805, -22.804, -43.181, -43.18], classe: 'amenity', tipo: 'hospital', nome: 'UPA 24h Ilha do Governador, Parque Poeta Manuel Bandeira, Cocotá' };
+    const nome = 'Ses RJ UPA 24h Ilha do Governador';
+    expect(palavrasProprias(nome)).toEqual(['ilha', 'governador']);
+    expect(mesmoEstabelecimento(upa, nome)).toBe(true);
+    expect(mesmoEstabelecimento({ ...upa, classe: 'highway', tipo: 'residential' }, nome)).toBe(false);
+    expect(mesmoEstabelecimento(upa, 'UPA 24h Magalhaes Bastos')).toBe(false);
+    expect(mesmoEstabelecimento(upa, 'UBS')).toBe(false); // nome só com palavras comuns não prova nada
+    const ruaPerto = rua(-22.8046, -43.181);
+    // perto da rua do endereço: o pin vai para o estabelecimento, mesmo que o CNES estivesse a menos de 1 km da rua
+    expect(decidir({ lat: -22.8, lon: -43.181 }, [ruaPerto], { bairro: null, nome, locais: [upa] }, sempre)).toMatchObject({ acao: 'mover', origem: 'estabelecimento', lat: -22.8045 });
+    // CNES já em cima do estabelecimento: mantém
+    expect(decidir({ lat: -22.8046, lon: -43.1803 }, [ruaPerto], { bairro: null, nome, locais: [upa] }, sempre).acao).toBe('manter');
+    // homônimo longe do endereço e sem bairro para confirmar: não vale, segue a regra do endereço
+    expect(decidir({ lat: -22.9, lon: -43.3 }, [rua(-22.9, -43.3)], { bairro: null, nome, locais: [upa] }, sempre).acao).toBe('manter');
+    // sem endereço achado, mas dentro do bairro do cadastro: vale
+    const bairro: Achado = { lat: -22.805, lon: -43.18, caixa: [-22.81, -22.8, -43.19, -43.17], classe: 'place', tipo: 'suburb', nome: 'Cocotá' };
+    expect(decidir({ lat: -22.9, lon: -43.3 }, [], { bairro: 'COCOTA', nome, locais: [upa], lugaresDoBairro: [bairro] }, sempre)).toMatchObject({ acao: 'mover', origem: 'estabelecimento' });
   });
   it('ignora achado fora do município e não mexe quando não sobra nenhum', () => {
     expect(decidir({ lat: -22.9, lon: -43.2 }, [rua(-22.81, -43.19)], { bairro: null }, () => false).acao).toBe('sem_resposta');
