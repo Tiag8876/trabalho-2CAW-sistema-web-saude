@@ -21,3 +21,6 @@ Coletadas em **18/11/2026** com `curl` a partir da máquina de desenvolvimento. 
 | `cnes_estabelecimentos_rj_amostra.json` | `https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/CNES/cnes_estabelecimentos_csv.zip` (arquivo de 18/11/2026) | C | até 12 unidades ativas por tipo de interesse (108 no total), só colunas não pessoais |
 
 O arquivo bruto do CNES (57 MB) fica em `data/bruto/`, que está no `.gitignore`.
+
+## Fonte de apoio (não governamental): OpenStreetMap / Nominatim
+`data/geocode/nominatim.json` guarda as respostas de `https://nominatim.openstreetmap.org/search` (1 consulta por segundo) usadas por `npm run carga:conferir` para conferir o ponto de cada unidade contra o endereço escrito. Resultado em 21/11/2026 (3.038 unidades): 1.821 pontos do CNES confirmados, 235 pins movidos para o endereço (marcados `localizacao_origem = "endereco"`), 209 longe mas sem prova de que o endereço achado fica no bairro do cadastro (fica o CNES) e 773 endereços não encontrados (fica o CNES). Dados © colaboradores do OpenStreetMap (ODbL).

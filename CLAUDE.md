@@ -22,7 +22,8 @@ Antigravity/AI Studio → Claude Code na web. SQLite → PostgreSQL (Neon). Scri
 - **Só rede do SUS** (exigência do usuário): a carga só grava unidade pública (natureza jurídica 1xxx) ou privada/filantrópica com `CO_AMBULATORIAL_SUS = SIM` (conveniada). Privado sem SUS é descartado na carga (1.088 em 18/11/2026); ficam 3.038 unidades. Nunca mostrar estabelecimento particular sem SUS.
 - Não existe lista de serviços no arquivo: "serviço" = indicadores `ST_*`, `CO_AMBULATORIAL_SUS` e turno.
 - IBGE (nível A): Localidades `/api/v1/localidades/estados/33/municipios`; centroides `/api/v3/malhas/estados/33/metadados?intrarregiao=municipio`; população Censo 2022 `/api/v3/agregados/4709/periodos/2022/variaveis/93?localidades=N6[N3[33]]`.
-- CEP (apoio, não governamental, declarar): BrasilAPI `/api/cep/v2/{cep}` (tem coordenadas) e ViaCEP `/ws/{cep}/json/` (sem coordenadas; CEP inexistente = 200 com `{"erro":"true"}`).
+- **Pins:** o ponto do CNES está errado em parte das unidades (endereço certo). `npm run carga:conferir` confere pelo OpenStreetMap/Nominatim (apoio, não governamental, declarar; cache versionado em `data/geocode/nominatim.json`): perto do endereço (≤ 1 km) mantém; longe só move se o endereço achado ficar no bairro do cadastro (regra em `scripts/lib/conferencia.ts`). Em 21/11/2026: 1.821 confirmados, 235 movidos (`localizacao_origem='endereco'`, original em `lat_cnes/lon_cnes`), 209 duvidosos e 773 não encontrados ficam no CNES. Nunca mover pin sem a prova do bairro (ruas de mesmo nome estragam pin certo). "Como chegar" usa o endereço escrito (`src/util/rota.ts`).
+- CEP (apoio, não governamental, declarar): o ponto vem do Nominatim (`server/cep.ts`), porque a BrasilAPI devolve o mesmo ponto (centro) para todo CEP do Rio. BrasilAPI `/api/cep/v2/{cep}` (só rua/bairro) e ViaCEP `/ws/{cep}/json/` (sem coordenadas; CEP inexistente = 200 com `{"erro":"true"}`).
 - Não invente endpoint, coluna nem dado. Se algo falhar, pare e avise.
 
 ## Privacidade (LGPD) – inegociável
@@ -71,7 +72,7 @@ Bussolinha redonda com rosto, agulha âmbar como topete, SVG com partes animáve
 ## Notas da máquina de desenvolvimento
 - O `fetch` do Node só passa pelo proxy desta máquina com `NODE_USE_ENV_PROXY=1` (já está nos scripts `carga:*`).
 - Postgres local: `service postgresql start`; banco `bussola`, usuário/senha `postgres`/`postgres`; `.env` com `DATABASE_URL` local.
-- Ordem da carga: `npm run db:migrar` → `npm run carga:ibge` (grava também a malha dos municípios; rodar de novo depois de aplicar a migration 003 em qualquer banco, inclusive no Neon) → `npm run carga:cnes -- --baixar` → `npm run amostras:gerar` (atualiza o plano B do resumo e do mapa). Dados de teste: `npm run seed:teste` / `npm run seed:limpar`.
+- Ordem da carga: `npm run db:migrar` → `npm run carga:ibge` (grava também a malha dos municípios; rodar de novo depois de aplicar a migration 003 em qualquer banco, inclusive no Neon) → `npm run carga:cnes -- --baixar` → `npm run carga:conferir` (pins pelo endereço; `-- --simular --listar` só mostra) → `npm run amostras:gerar` (atualiza o plano B do resumo e do mapa). Dados de teste: `npm run seed:teste` / `npm run seed:limpar`.
 - **Produção (Neon, carregado em 21/11/2026):** esta máquina não alcança a porta 5432 do Neon, só HTTPS. Para atualizar a produção: carregar o banco local e rodar `NEON_URL='postgresql://…' npm run neon:copiar` (copia só dados reais, numa transação). A conexão vem do usuário e nunca é gravada em arquivo. Dados de teste nunca vão para o Neon.
 - Regra de busca única em `shared/texto.ts` (`nomeBusca`): usar sempre essa, no back e no front.
 - Os testes que usam o banco local rodam um arquivo por vez (`vitest.config.ts`).
