@@ -176,7 +176,7 @@ app.get('/api/municipios/:id/contorno', async (req, res) => {
   res.json({ modo, fonte: { nome: 'IBGE (Malhas)', atualizado_em: DATA_AMOSTRA }, dados });
 });
 
-// CEP -> ponto no mapa (BrasilAPI, com ViaCEP de reserva). Só estado do RJ. Nada é gravado.
+// CEP -> ponto no mapa (endereço: BrasilAPI ou ViaCEP; ponto: Nominatim/OpenStreetMap). Só estado do RJ. Nada é gravado.
 app.get('/api/cep/:cep', async (req, res) => {
   try {
     const r = await consultarCep(String(req.params.cep));
@@ -187,7 +187,7 @@ app.get('/api/cep/:cep', async (req, res) => {
       r.lon = m?.lon ?? null;
     }
     res.set('Cache-Control', 'public, s-maxage=86400');
-    res.json({ fonte: { nome: `${r.fonte} (apoio, não governamental)` }, dados: r });
+    res.json({ fonte: { nome: `${r.fonte} e OpenStreetMap (apoio, não governamentais)` }, dados: r });
   } catch (e) {
     const status = e instanceof ErroCep ? e.status : 502;
     res.set('Cache-Control', 'no-store');

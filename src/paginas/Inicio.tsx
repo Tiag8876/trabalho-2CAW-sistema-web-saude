@@ -116,7 +116,7 @@ export function Inicio() {
     setAlvo({ tipo: 'municipio', id: m.id, nome: m.nome });
     irAoMapa();
   };
-  // CEP: a API devolve o ponto (BrasilAPI ou centro do município); o mapa mostra as unidades mais próximas.
+  // CEP: a API devolve o ponto (do CEP ou da rua, pelo OpenStreetMap; sem isso, o centro do município); o mapa mostra as unidades mais próximas.
   const buscarCep = async (cep: string) => {
     setAviso(null);
     setBuscandoCep(true);
@@ -126,7 +126,7 @@ export function Inicio() {
       if (!r.ok) return setAviso(d.erro ?? 'Não foi possível consultar esse CEP.');
       const c = d.dados;
       if (c.lat == null) return setAviso('Encontramos o CEP, mas não a posição dele. Tente pelo nome do município.');
-      setAlvo({ tipo: 'ponto', lat: c.lat, lon: c.lon, rotulo: `CEP ${cep.slice(0, 5)}-${cep.slice(5)}`, origem: 'cep', aproximado: c.precisao !== 'cep' });
+      setAlvo({ tipo: 'ponto', lat: c.lat, lon: c.lon, rotulo: `CEP ${cep.slice(0, 5)}-${cep.slice(5)}`, origem: 'cep', aproximado: c.precisao === 'municipio' });
       irAoMapa();
     } catch {
       setAviso('Não foi possível consultar o CEP agora. Tente pelo nome do município.');

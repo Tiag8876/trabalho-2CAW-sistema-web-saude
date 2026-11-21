@@ -17,6 +17,7 @@ import { useLocalizacao } from '../ganchos/useLocalizacao';
 import { useTelaLarga } from '../ganchos/useTelaLarga';
 import { CLASSE_FOLHA, FolhaConvite } from './FolhaConvite';
 import { distanciaKm, formatarDistancia } from '../util/distancia';
+import { linkComoChegar } from '../util/rota';
 import { formatarData } from '../util/datas';
 import { IconeCategoria } from './IconeCategoria';
 import { Carregando } from './Carregando';
@@ -33,6 +34,7 @@ type Ficha = {
   logradouro: string | null;
   numero: string | null;
   bairro: string | null;
+  localizacao_origem?: 'cnes' | 'endereco';
   cep: string | null;
   telefone: string | null;
   turno: string | null;
@@ -299,7 +301,7 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
   const endereco = [legivel(ficha.logradouro), ficha.numero && ficha.numero !== 'S/N' ? ficha.numero : ficha.numero ? 's/nº' : ''].filter(Boolean).join(', ');
   const cep = formatarCep(ficha.cep);
   const turno = turnoLegivel(ficha.turno);
-  const rota = ficha.lat && ficha.lon ? `https://www.google.com/maps/dir/?api=1&destination=${ficha.lat},${ficha.lon}` : null;
+  const rota = linkComoChegar(ficha);
   const servicos = [
     ficha.natureza_publica ? 'Unidade pública' : 'Conveniada ao SUS',
     ficha.st_ambulatorial && 'Consultas',
@@ -363,7 +365,9 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
             <span className="sr-only">(abre o Google Maps em outra aba)</span>
           </a>
         )}
-        <p className="text-[11px] leading-tight text-texto-sec">CNES {ficha.cnes}. Confirme o horário antes de ir.</p>
+        <p className="text-[11px] leading-tight text-texto-sec">
+          CNES {ficha.cnes}. {ficha.localizacao_origem === 'endereco' ? 'Pin posicionado pelo endereço (aproximado).' : 'Confirme o horário antes de ir.'}
+        </p>
       </div>
     </article>
   );

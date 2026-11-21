@@ -1,0 +1,89 @@
+// Confere se o ponto de cada unidade no CNES bate com o endereço escrito, usando o OpenStreetMap (Nominatim).
+// Onde o ponto está longe do endereço, o pin vai para o endereço e a unidade fica marcada (localizacao_origem = 'endereco').
+// Uso: npm run carga:conferir (depois da carga:cnes). Com "-- --simular" só mostra o que faria, sem gravar.
+import './lib/env.js';
+import { obterPool, fecharPool } from '../server/db.js';
+import { decidir, dentroDaMalha, LIMITE_KM, type Malha } from './lib/conferencia.js';
+import { CacheGeocode, consultaCep, consultaLivre, consultaRua, type Achado } from './lib/geocode.js';
+
+const simular = process.argv.includes('--simular');
+const pool = obterPool();
+
+// Rodar de novo começa do zero: devolve ao ponto do CNES tudo o que uma conferência anterior moveu.
+if (!simular)
+  await pool.query(
+    `update unidades set lat = lat_cnes, lon = lon_cnes, tem_localizacao = lat_cnes is not null, localizacao_origem = 'cnes', lat_cnes = null, lon_cnes = null
+     where localizacao_origem = 'endereco' and is_teste = false`,
+  );
+
+type Unidade = { id: number; cnes: string; nome: string; logradouro: string | null; numero: string | null; bairro: string | null; cep: string | null; municipio: string; municipio_id: number; lat: number | null; lon: number | null; origem: string };
+const { rows: unidades } = await pool.query<Unidade>(
+  `select u.id, u.cnes, u.nome, u.logradouro, u.numero, u.bairro, u.cep, m.nome as municipio, u.municipio_id, u.localizacao_origem as origem,
+          coalesce(u.lat_cnes, u.lat) as lat, coalesce(u.lon_cnes, u.lon) as lon
+   from unidades u join municipios m on m.id = u.municipio_id where u.is_teste = false order by u.cnes`,
+);
+const malhas = new Map((await pool.query<{ municipio_id: number; geometria: Malha }>('select municipio_id, geometria from malhas_municipio')).rows.map((m) => [m.municipio_id, m.geometria]));
+
+// 1) Perguntar ao Nominatim (só o que ainda não está no cache): rua com número; nome da via sem o tipo; CEP.
+const cache = new CacheGeocode();
+async function achar(u: Unidade): Promise<Achado[]> {
+  let achados: Achado[] = [];
+  if (u.logradouro) {
+    const rua = consultaRua(u.logradouro, u.numero, u.municipio);
+    achados = await cache.buscar(rua.chave, rua.parametros);
+    if (!achados.length) {
+      const livre = consultaLivre(u.logradouro, u.municipio);
+      achados = await cache.buscar(livre.chave, livre.parametros);
+    }
+  }
+  if (!achados.length && u.cep?.length === 8) {
+    const cep = consultaCep(u.cep);
+    achados = await cache.buscar(cep.chave, cep.parametros);
+  }
+  return achados;
+}
+
+// 2) Decidir unidade por unidade.
+const mover: { u: Unidade; lat: number; lon: number; distancia: number | null }[] = [];
+let manter = 0;
+let semResposta = 0;
+let i = 0;
+for (const u of unidades) {
+  const achados = await achar(u);
+  if (++i % 200 === 0) console.log(`${i}/${unidades.length} unidades (${cache.consultas} consultas novas)`);
+  const malha = malhas.get(u.municipio_id);
+  const ponto = u.lat != null && u.lon != null ? { lat: u.lat, lon: u.lon } : null;
+  const d = decidir(ponto, achados, u.bairro, (lat, lon) => (malha ? dentroDaMalha(malha, lat, lon) : false));
+  if (d.acao === 'manter') manter++;
+  else if (d.acao === 'sem_resposta') semResposta++;
+  else mover.push({ u, lat: d.lat, lon: d.lon, distancia: d.distancia });
+}
+cache.salvar();
+
+// 3) Gravar numa transação.
+if (!simular) {
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('begin');
+    for (const m of mover)
+      await cliente.query(
+        `update unidades set lat_cnes = lat, lon_cnes = lon, lat = $2, lon = $3, tem_localizacao = true, localizacao_origem = 'endereco' where id = $1`,
+        [m.u.id, m.lat, m.lon],
+      );
+    await cliente.query('commit');
+  } catch (e) {
+    await cliente.query('rollback');
+    throw e;
+  } finally {
+    cliente.release();
+  }
+}
+
+console.log(`${simular ? 'SIMULAÇÃO: ' : ''}${unidades.length} unidades conferidas (limite de ${LIMITE_KM} km)`);
+console.log(`  ponto do CNES confirmado pelo endereço: ${manter}`);
+console.log(`  pin movido para o endereço:             ${mover.length} (${mover.filter((m) => m.distancia == null).length} não tinham ponto)`);
+console.log(`  endereço não encontrado (fica o CNES):  ${semResposta}`);
+if (process.argv.includes('--listar'))
+  for (const m of mover.sort((a, b) => (b.distancia ?? 0) - (a.distancia ?? 0)))
+    console.log(`${m.u.cnes}\t${m.distancia?.toFixed(1) ?? '-'} km\t${m.u.nome} | ${m.u.logradouro} ${m.u.numero ?? ''}, ${m.u.bairro ?? ''}, ${m.u.municipio} -> ${m.lat.toFixed(5)},${m.lon.toFixed(5)}`);
+await fecharPool();
