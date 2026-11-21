@@ -155,7 +155,7 @@ export function Inicio() {
         <span className="mx-auto mb-1.5 block h-1 w-10 rounded-pilula bg-borda" aria-hidden="true" />
         <FolhaConvite aoLocalizar={usarLocalizacao} localizando={local.estado === 'pedindo'} />
         {/* Mesmo espaço da linha da fonte que o mapa mostra depois (evita a folha "pular" quando o mapa entra). */}
-        <p className="mt-1 min-h-[26px] text-[10.5px] leading-tight text-texto-sec">Sua localização fica só no aparelho.</p>
+        <p className="mt-1 min-h-[13px] text-[10px] leading-tight text-texto-sec">Fonte: CNES/Ministério da Saúde.</p>
       </div>
     </div>
   );

@@ -112,13 +112,13 @@ export function BuscaMunicipio({ aoEscolher, aoBuscarCep, rotuloBotao = 'Explora
             setAberta(true);
           }}
           onKeyDown={aoTeclar}
-          className={`w-0 min-w-0 flex-1 bg-transparent text-texto placeholder:text-texto-sec focus:outline-none ${compacta ? 'min-h-10 text-base' : 'min-h-12 text-lg'}`}
+          className={`w-0 min-w-0 flex-1 bg-transparent text-texto placeholder:text-texto-sec focus:outline-none ${compacta ? 'min-h-9 text-base' : 'min-h-12 text-lg'}`}
         />
         <button
           type="submit"
-          className={`inline-flex shrink-0 items-center gap-2 rounded-campo bg-texto font-bold text-fundo transition-[scale] duration-150 active:scale-[0.97] ${compacta ? 'min-h-10 px-3 text-sm' : 'min-h-12 px-5'}`}
+          className={`inline-flex shrink-0 items-center gap-2 rounded-campo bg-texto font-bold text-fundo transition-[scale] duration-150 active:scale-[0.97] ${compacta ? 'min-h-9 min-w-10 justify-center px-2.5' : 'min-h-12 px-5'}`}
         >
-          {rotuloBotao}
+          <span className={compacta ? 'sr-only' : undefined}>{rotuloBotao}</span>
           <span aria-hidden="true">→</span>
         </button>
       </div>

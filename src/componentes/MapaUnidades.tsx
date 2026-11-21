@@ -534,7 +534,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso }: Pro
 
   const emApp = modo === 'app';
   // No celular, a busca cobre o topo do mapa e a folha cobre a base: o enquadramento desconta essas faixas.
-  const margem: Margem = emApp ? { topo: 116, base: 200 } : SEM_MARGEM;
+  const margem: Margem = emApp ? { topo: 100, base: 130 } : SEM_MARGEM;
   const renderMapa = (classe: string) => (
           <MapContainer
             // Abre enquadrando o estado inteiro (limites aproximados do RJ).
@@ -566,7 +566,8 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso }: Pro
 
   // ---------- Celular: o mapa é a tela (busca e filtros no topo, folha de baixo com o conteúdo) ----------
   if (emApp) {
-    const chip = 'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-3 text-sm font-semibold shadow-[2px_2px_0_rgb(20_40_58/0.25)]';
+    // Pílula de 34 px de altura; o ::before invisível estende a área de toque para 44 px.
+    const chip = "relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-2.5 text-[13px] font-semibold shadow-[1px_2px_0_rgb(20_40_58/0.2)] before:absolute before:-inset-y-[5px] before:inset-x-0 before:content-['']";
     const pertoVisiveis = verTodasPerto ? perto : perto.slice(0, 3);
     const noMunicipio = alvo?.tipo === 'municipio' && municipioId != null ? visiveisPorFiltro.filter((p) => p[5] === municipioId).length : null;
     return (
@@ -579,7 +580,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso }: Pro
         {renderMapa('mapa-papel mapa-app h-full w-full')}
 
         {/* Topo: busca, localização e filtros flutuando sobre o mapa. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[650] space-y-2 p-2">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[650] space-y-1.5 p-2">
           <div className="pointer-events-auto flex items-start gap-2">
             <div className="min-w-0 flex-1">{topo}</div>
             <button
@@ -587,7 +588,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso }: Pro
               onClick={usarLocalizacao}
               disabled={local.estado === 'pedindo'}
               aria-label={local.estado === 'pedindo' ? 'Localizando...' : 'Usar minha localização'}
-              className="impresso grid h-[50px] w-[50px] shrink-0 place-items-center rounded-cartao text-texto active:scale-[0.96]"
+              className="impresso grid h-[46px] w-[46px] shrink-0 place-items-center rounded-cartao text-texto active:scale-[0.96]"
             >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="4" />
@@ -595,7 +596,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso }: Pro
               </svg>
             </button>
           </div>
-          <div className="pointer-events-auto -mx-2 flex gap-1.5 overflow-x-auto px-2 pb-1" role="group" aria-label="Tipos de unidade no mapa">
+          <div className="pointer-events-auto -mx-2 flex gap-1.5 overflow-x-auto px-2 py-1.5" role="group" aria-label="Tipos de unidade no mapa">
             <button type="button" aria-pressed={tipo === null} onClick={() => setTipo(null)} className={`${chip} ${tipo === null ? 'border-texto bg-texto text-fundo' : 'border-texto bg-superficie text-texto'}`}>
               Todas
             </button>
@@ -622,7 +623,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso }: Pro
           ) : origem && perto.length > 0 ? (
             <section aria-labelledby="titulo-perto">
               <div className="flex items-center justify-between gap-2">
-                <h3 id="titulo-perto" className="font-titulo text-[17px]">
+                <h3 id="titulo-perto" className="font-titulo text-base">
                   Mais perto {origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}
                 </h3>
                 <button type="button" onClick={() => { setOrigem(null); setVerTodasPerto(false); }} className="-my-1 -mr-2 grid min-h-11 min-w-11 place-items-center text-lg text-texto-sec" aria-label="Limpar a busca por proximidade">
@@ -636,7 +637,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso }: Pro
                     <button type="button" onClick={() => escolher(p.cnes, true)} className="flex min-h-11 w-full items-center gap-2 border-t border-dashed border-borda py-1 text-left">
                       <IconeCategoria categoria={p.cat} tamanho={18} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-semibold">{p.nome}</span>
+                        <span className="block truncate text-sm font-semibold">{p.nome}</span>
                         <span className="block text-xs text-texto-sec">{CATEGORIAS[p.cat].nomeCurto}</span>
                       </span>
                       <span className="shrink-0 font-titulo tabular-nums">{formatarDistancia(p.km)}</span>
@@ -653,7 +654,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso }: Pro
           ) : (
             <FolhaConvite
               titulo={noMunicipio != null && alvo?.tipo === 'municipio' ? `${alvo.nome}: ${formato.format(noMunicipio)} unidades do SUS` : undefined}
-              texto={noMunicipio != null ? 'Aproxime o mapa e toque numa unidade para ver endereço e horário.' : undefined}
+              texto={noMunicipio != null ? 'Aproxime e toque numa unidade para ver a ficha.' : undefined}
               aoLocalizar={usarLocalizacao}
               localizando={local.estado === 'pedindo'}
             />
@@ -663,14 +664,13 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso }: Pro
               {aviso ?? local.erro}
             </p>
           )}
-          {/* Com a ficha aberta a linha da fonte sai (a ficha já ocupa a folha); ela volta ao fechar. */}
-          <p className={`mt-1 min-h-[26px] text-[10.5px] leading-tight text-texto-sec ${ficha || carregandoFicha ? 'hidden' : ''}`}>
+          {/* Linha da fonte (some com a ficha aberta, que já ocupa a folha). */}
+          <p className={`mt-1 min-h-[13px] truncate text-[10px] leading-tight text-texto-sec ${ficha || carregandoFicha ? 'hidden' : ''}`}>
             {resp && `Fonte: ${resp.fonte.nome}, atualizado em ${formatarData(resp.fonte.atualizado_em)}${resp.modo === 'offline' ? ' (modo offline)' : ''}. `}
-            Mapa ©{' '}
+            ©{' '}
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
               OpenStreetMap
             </a>
-            . Sua localização fica só no aparelho.
           </p>
         </div>
       </div>

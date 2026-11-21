@@ -118,13 +118,14 @@ export function Layout({ children }: { children: ReactNode }) {
         Pular para o conteúdo
       </a>
       <header className="sticky top-0 z-40 border-b border-borda bg-fundo/95 backdrop-blur">
-        <p className="border-b border-dashed border-borda bg-superficie-2 px-3 py-0.5 text-center text-[10.5px] leading-tight text-texto-sec sm:py-1 sm:text-xs">
+        {/* No celular o selo não ocupa o topo (o mapa precisa do espaço): ele aparece no rodapé da página. */}
+        <p className="hidden border-b border-dashed border-borda bg-superficie-2 px-3 py-1 text-center text-xs text-texto-sec sm:block">
           Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde.
         </p>
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-0 sm:py-2.5">
           <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-campo text-texto no-underline">
-            <Logo tamanho={34} />
-            <span className="font-titulo text-xl">Bússola SUS</span>{' '}
+            <Logo tamanho={30} />
+            <span className="font-titulo text-lg sm:text-xl">Bússola SUS</span>{' '}
             <span className="rounded-pilula border border-borda px-2 py-0.5 text-xs font-bold text-texto-sec">RJ</span>
           </Link>
           <nav aria-label="Principal" className="flex items-center gap-1">
@@ -146,7 +147,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </header>
       <main id="conteudo" tabIndex={-1} className="w-full flex-1 outline-none">
         {(f.modo === 'offline' || f.contemTeste) && (
-          <div className="mx-auto max-w-7xl space-y-2 px-4 pt-4">
+          <div className="mx-auto max-w-7xl sm:space-y-2 sm:px-4 sm:pt-4">
             {f.modo === 'offline' && <AvisoOffline data={f.cnes} />}
             {f.contemTeste && <AvisoTeste />}
           </div>
@@ -156,7 +157,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <Rodape />
       {/* Faixa fixa obrigatória: aviso e SAMU 192 sempre à vista. */}
       <aside aria-label="Aviso de emergência" data-faixa-fixa className="fixed inset-x-0 bottom-0 z-40 border-t border-borda bg-fundo/95 backdrop-blur">
-        <p className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-2 px-3 py-1.5 text-center text-xs text-texto-sec sm:text-sm">
+        <p className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-1.5 px-2 py-1 text-center text-[10.5px] leading-tight text-texto-sec sm:gap-x-2 sm:py-1.5 sm:text-sm">
           <span>Informativo. Não substitui atendimento de saúde.</span>{' '}
           <span>
             Emergência:{' '}
