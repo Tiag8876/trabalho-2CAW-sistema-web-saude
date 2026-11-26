@@ -22,5 +22,8 @@ Coletadas em **18/11/2026** com `curl` a partir da máquina de desenvolvimento. 
 
 O arquivo bruto do CNES (57 MB) fica em `data/bruto/`, que está no `.gitignore`.
 
+## Fonte de apoio (não governamental): Overture Maps Places
+`data/geocode/overture_rj.json` (gerado por `npm run carga:overture`, release `2026-11-18.0`, baixado em 26/11/2026) tem 29.061 lugares de saúde do RJ (nome, categoria, confiança, ponto, endereço) do bucket público `s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/`, licença CDLA-Permissive-2.0, sem chave. A `carga:conferir` usa esses lugares (confiança ≥ 0,5) para pôr o pin no próprio prédio: em 26/11/2026, 446 pins vieram da Overture, 53 do OpenStreetMap (prédio), 163 do endereço e 2.376 ficaram no ponto do CNES (1.542 confirmados perto do endereço).
+
 ## Fonte de apoio (não governamental): OpenStreetMap / Nominatim
 `data/geocode/nominatim.json` guarda as respostas de `https://nominatim.openstreetmap.org/search` (1 consulta por segundo) usadas por `npm run carga:conferir` para conferir o ponto de cada unidade contra o endereço escrito. Resultado em 21/11/2026 (3.038 unidades): 1.821 pontos do CNES confirmados, 235 pins movidos para o endereço (marcados `localizacao_origem = "endereco"`), 209 longe mas sem prova de que o endereço achado fica no bairro do cadastro (fica o CNES) e 773 endereços não encontrados (fica o CNES). Dados © colaboradores do OpenStreetMap (ODbL).
