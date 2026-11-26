@@ -19,6 +19,7 @@
     "seed:limpar": "tsx scripts/seed-limpar.ts",
     "amostras:gerar": "tsx scripts/gerar-amostras.ts",
     "neon:copiar": "NODE_USE_ENV_PROXY=1 node scripts/copiar-para-neon.mjs",
+    "carga:overture": "tsx scripts/baixar-overture.ts",
     "carga:conferir": "NODE_USE_ENV_PROXY=1 tsx scripts/conferir-localizacao.ts"
   },
   "dependencies": {
@@ -36,6 +37,7 @@
     "wouter": "^3.13.0"
   },
   "devDependencies": {
+    "@duckdb/node-api": "^2.0.1-r.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
