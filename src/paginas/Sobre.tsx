@@ -29,8 +29,9 @@ export function Sobre() {
           <li>Informativo: não substitui atendimento de saúde e não faz diagnóstico. Em emergência, ligue 192 (SAMU).</li>
           <li>O CNES não tem o tipo "maternidade": consideramos maternidade o hospital com centro obstétrico ou com "maternidade" no nome.</li>
           <li>
-            Em parte das unidades o ponto do mapa informado no CNES não bate com o endereço escrito. Conferimos cada endereço no OpenStreetMap (fonte de apoio, não governamental): em 235
-            unidades o pin foi colocado no endereço e a ficha avisa "Pin posicionado pelo endereço (aproximado)". Nas demais vale o ponto do CNES. O botão "Como chegar" usa sempre o endereço
+            Em parte das unidades o ponto do mapa informado no CNES não bate com o endereço escrito. Conferimos cada unidade em duas bases abertas e gratuitas de apoio, não governamentais: a Overture Maps
+            (lugares) e o OpenStreetMap (ruas e lugares). Em 446 unidades o pin foi para o próprio prédio achado na Overture Maps e em 53 para o prédio achado no OpenStreetMap; em 163 foi
+            para o endereço e a ficha avisa "Pin posicionado pelo endereço (aproximado)". Só movemos com o nome (ou tipo e rua) batendo e com prova do bairro do cadastro. Nas demais vale o ponto do CNES. O botão "Como chegar" usa sempre o endereço
             escrito. A busca por CEP também usa o OpenStreetMap para achar o ponto.
           </li>
           <li>

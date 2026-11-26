@@ -26,6 +26,7 @@ npm run db:migrar                 # cria as tabelas (pode rodar de novo, não re
 npm run carga:ibge                # municípios, centroides e população (APIs do IBGE)
 npm run carga:ibge -- --offline   # mesma carga a partir de data/amostra/ (plano B)
 npm run carga:cnes -- --baixar    # baixa o CNES e grava as unidades do RJ
+npm run carga:overture            # baixa da Overture Maps (base aberta de lugares, sem chave) os estabelecimentos de saúde do RJ
 npm run carga:conferir            # confere o ponto de cada unidade com o endereço (OpenStreetMap, apoio) e corrige os pins errados
 ```
 
