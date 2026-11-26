@@ -47,7 +47,7 @@ export type FichaUnidade = {
   st_neonatal: boolean;
   is_teste: boolean;
   /** 'cnes' = ponto do cadastro; 'endereco' = pin corrigido pelo endereço (aproximado). */
-  localizacao_origem: 'cnes' | 'endereco' | 'estabelecimento';
+  localizacao_origem: 'cnes' | 'endereco' | 'estabelecimento' | 'overture';
 };
 
 const SELECT_FICHA = `select u.cnes, u.nome, ${CATEGORIA_SQL} as categoria, t.descricao as tipo, m.nome as municipio, u.municipio_id,

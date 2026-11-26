@@ -36,7 +36,7 @@ type Ficha = {
   logradouro: string | null;
   numero: string | null;
   bairro: string | null;
-  localizacao_origem?: 'cnes' | 'endereco' | 'estabelecimento';
+  localizacao_origem?: 'cnes' | 'endereco' | 'estabelecimento' | 'overture';
   cep: string | null;
   telefone: string | null;
   turno: string | null;
@@ -440,7 +440,7 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
           </a>
         )}
         <p className="text-[11px] leading-tight text-texto-sec">
-          CNES {ficha.cnes}. {ficha.localizacao_origem === 'endereco' ? 'Pin posicionado pelo endereço (aproximado).' : ficha.localizacao_origem === 'estabelecimento' ? 'Pin conferido no OpenStreetMap.' : 'Confirme o horário antes de ir.'}
+          CNES {ficha.cnes}. {ficha.localizacao_origem === 'endereco' ? 'Pin posicionado pelo endereço (aproximado).' : ficha.localizacao_origem === 'estabelecimento' ? 'Pin conferido no OpenStreetMap.' : ficha.localizacao_origem === 'overture' ? 'Pin conferido na Overture Maps.' : 'Confirme o horário antes de ir.'}
         </p>
       </div>
     </article>

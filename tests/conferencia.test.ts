@@ -1,6 +1,6 @@
 // Testa a regra que decide se o pin fica no ponto do CNES ou vai para o endereço, e o link "Como chegar".
 import { describe, expect, it } from 'vitest';
-import { citaBairro, decidir, mesmoEstabelecimento, mesmoTipoNaRua, palavrasProprias, dentroDaMalha, distanciaAteCaixa, type Malha } from '../scripts/lib/conferencia.js';
+import { citaBairro, decidir, numeraisConflitam, mesmoEstabelecimento, mesmoTipoNaRua, palavrasProprias, dentroDaMalha, distanciaAteCaixa, type Malha } from '../scripts/lib/conferencia.js';
 import { consultaLivre, consultaRua, semTipoDeVia, type Achado } from '../scripts/lib/geocode.js';
 import { linkComoChegar } from '../src/util/rota.js';
 
@@ -91,6 +91,38 @@ describe('conferência da localização', () => {
     expect(semTipoDeVia('AV DOM HELDER CAMARA')).toBe('DOM HELDER CAMARA');
     expect(semTipoDeVia('ANDRE ROCHA')).toBe('ANDRE ROCHA');
     expect(consultaLivre('RUA MARQUES DO PARANA', 'Niterói').parametros.q).toBe('MARQUES DO PARANA, Niterói, RJ');
+  });
+});
+
+describe('Overture Maps: o pin vai para o próprio prédio', () => {
+  const lugar = (nome: string, lat: number, lon: number, tipo = 'hospital'): Achado => ({ lat, lon, caixa: [lat, lat, lon, lon], classe: 'healthcare', tipo, nome });
+  const andreRocha = rua(-22.9322, -43.3757, 'Rua Andre Rocha, Taquara, Rio de Janeiro');
+  const taquara = { bairro: 'TAQUARA JACAREPAGU', municipio: 'Rio de Janeiro', nome: 'Ses RJ UPA 24h Jacarepagua', categoria: 'upa', logradouro: 'ANDRE ROCHA', numero: '20' };
+  const cnes = { lat: -22.9294573, lon: -43.37341975 };
+  it('UPA da Taquara: escolhe "Upa de Jacarepaguá" na Rua André Rocha e não "Cartão de Todos Jacarepaguá"', () => {
+    const certo = lugar('Upa de Jacarepaguá, R. André Rocha, Rio de Janeiro', -22.9231579, -43.3691163, 'emergency_department');
+    const errado = lugar('Cartão de TODOS Jacarepaguá - RJ, Estr. do Tindiba, 1439, Rio de Janeiro', -22.9275202, -43.3669002);
+    expect(decidir(cnes, [andreRocha], { ...taquara, locaisOverture: [errado, certo] }, sempre)).toMatchObject({ acao: 'mover', lat: -22.9231579, origem: 'overture' });
+    expect(decidir(cnes, [andreRocha], { ...taquara, locaisOverture: [errado] }, sempre).acao).not.toBe('mover');
+  });
+  it('a menos de 50 m do CNES, mantém o ponto', () => {
+    const colado = lugar('UPA Jacarepaguá, R. André Rocha, Rio de Janeiro', cnes.lat + 0.0002, cnes.lon);
+    expect(decidir(cnes, [andreRocha], { ...taquara, locaisOverture: [colado] }, sempre).acao).toBe('manter');
+  });
+  it('longe do CNES, só com a prova do bairro (homônimo do outro lado da cidade não vale)', () => {
+    const longe = lugar('UPA Jacarepaguá, R. André Rocha, Rio de Janeiro', -22.80, -43.20);
+    expect(decidir(cnes, [andreRocha], { ...taquara, locaisOverture: [longe] }, sempre).acao).not.toBe('mover');
+  });
+  it('nomes: dos dois lados, número da unidade e tipo para UPA', () => {
+    expect(mesmoEstabelecimento(lugar('Centro de Referência de Tratamento da Criança e do Adolescente, Rua X', 0, 0), 'Centro de Referencia e Tratamento da Mulher')).toBe(false);
+    expect(mesmoEstabelecimento(lugar('Dr. Manuel Vidal Pimentel, Av. Y', 0, 0), 'Unidade Basica de Saude da Familia de Pimentel')).toBe(false);
+    expect(numeraisConflitam('Unidade de Saude da Familia Guarani III', 'PSF Guarani I')).toBe(true);
+    expect(mesmoEstabelecimento(lugar('Centro Médico João XXIII, Av. João XXIII, 1900', 0, 0), 'SMS UPA 24h Joao Xxiii Ap 53', [], 'upa')).toBe(false);
+    expect(mesmoEstabelecimento(lugar('Hospital Municipal Barata Ribeiro, Rua Visconde de Niterói, 1450', 0, 0), 'SMS Hospital Municipal Barata Ribeiro Ap 10', [], 'hospital')).toBe(true);
+  });
+  it('tipo + rua: aceita abreviação e grafia ("Pq. Poeta Manoel Bandeira"), recusa outro número de porta', () => {
+    expect(mesmoTipoNaRua(lugar('UPA 24h Ilha do Governador, Pq. Poeta Manoel Bandeira, S/N', 0, 0), 'upa', 'Ses RJ UPA 24h Ilha do Governador', 'PARQUE POETA MANUEL BANDEIRA', ['COCOTA ILHA DO GOVER'])).toBe(true);
+    expect(mesmoTipoNaRua(lugar('Clínica da Família, R. São Pedro, 455', 0, 0), 'ubs', 'Usf Vista Alegre', 'RUA SAO PEDRO', ['VISTA ALEGRE'], '804')).toBe(false);
   });
 });
 

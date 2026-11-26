@@ -4,6 +4,7 @@
 import './lib/env.js';
 import { obterPool, fecharPool } from '../server/db.js';
 import { decidir, dentroDaMalha, mesmoEstabelecimento, mesmoTipoNaRua, LIMITE_KM, type Malha } from './lib/conferencia.js';
+import { BaseOverture } from './lib/overture.js';
 import { CacheGeocode, consultaBairro, consultaCep, consultaLivre, consultaNome, consultaTipoNaRua, consultaRua, type Achado } from './lib/geocode.js';
 
 const simular = process.argv.includes('--simular');
@@ -26,6 +27,8 @@ const malhas = new Map((await pool.query<{ municipio_id: number; geometria: Malh
 
 // 1) Perguntar ao Nominatim (só o que ainda não está no cache): rua com número; nome da via sem o tipo; CEP.
 const cache = new CacheGeocode();
+const overture = new BaseOverture();
+console.log(`Overture Maps: ${overture.total} estabelecimentos de saúde (release ${overture.release || 'ausente'})`);
 async function achar(u: Unidade): Promise<Achado[]> {
   let achados: Achado[] = [];
   if (u.logradouro) {
@@ -55,16 +58,19 @@ for (const u of unidades) {
   const malha = malhas.get(u.municipio_id);
   const ponto = u.lat != null && u.lon != null ? { lat: u.lat, lon: u.lon } : null;
   const noMunicipio = (lat: number, lon: number) => (malha ? dentroDaMalha(malha, lat, lon) : false);
+  // Overture: estabelecimentos perto do ponto do CNES e perto das ruas achadas (o ponto do CNES pode estar a km do lugar).
+  const centros = [...(ponto ? [ponto] : []), ...achados.slice(0, 3)];
+  const locaisOverture = [...new Set(centros.flatMap((c) => overture.perto(c.lat, c.lon, 3)))];
   const n = consultaNome(u.nome, u.municipio);
   const locais = await cache.buscar(n.chave, n.parametros);
   const r = u.logradouro ? consultaTipoNaRua(u.categoria, u.logradouro, u.municipio) : null;
   const locaisNaRua = r ? await cache.buscar(r.chave, r.parametros) : [];
-  const contexto = { bairro: u.bairro, municipio: u.municipio, nome: u.nome, locais, categoria: u.categoria, logradouro: u.logradouro, locaisNaRua };
+  const contexto = { bairro: u.bairro, municipio: u.municipio, nome: u.nome, locais, categoria: u.categoria, logradouro: u.logradouro, numero: u.numero, locaisNaRua, locaisOverture };
   let d = decidir(ponto, achados, contexto, noMunicipio);
   // Antes de mexer (ou de desistir de um estabelecimento com o mesmo nome), pergunta onde fica o bairro do cadastro: prova independente.
-  const temHomonimo = locais.some((l) => mesmoEstabelecimento(l, u.nome)) || locaisNaRua.some((l) => mesmoTipoNaRua(l, u.categoria, u.nome, u.logradouro));
-  const jaNoLocal = d.acao === 'mover' && d.origem === 'estabelecimento';
-  const precisaDoBairro = d.acao === 'duvidoso' || (d.acao === 'mover' && d.origem === 'endereco') || (temHomonimo && !jaNoLocal && !(d.acao === 'manter' && d.distancia <= 0.05));
+  const temHomonimo = locaisOverture.some((l) => mesmoEstabelecimento(l, u.nome) || mesmoTipoNaRua(l, u.categoria, u.nome, u.logradouro)) || locais.some((l) => mesmoEstabelecimento(l, u.nome)) || locaisNaRua.some((l) => mesmoTipoNaRua(l, u.categoria, u.nome, u.logradouro));
+  // Sem a prova do bairro, um estabelecimento longe do CNES não é aceito; por isso pergunta o bairro sempre que houver um homônimo.
+  const precisaDoBairro = d.acao === 'duvidoso' || (d.acao === 'mover' && d.origem === 'endereco') || (temHomonimo && !(d.acao === 'manter' && d.distancia <= 0.05));
   if (u.bairro && precisaDoBairro) {
     const b = consultaBairro(u.bairro, u.municipio);
     d = decidir(ponto, achados, { ...contexto, lugaresDoBairro: await cache.buscar(b.chave, b.parametros) }, noMunicipio);
@@ -97,7 +103,8 @@ if (!simular) {
 
 console.log(`${simular ? 'SIMULAÇÃO: ' : ''}${unidades.length} unidades conferidas (limite de ${LIMITE_KM} km)`);
 console.log(`  ponto do CNES confirmado pelo endereço: ${manter}`);
-console.log(`  pin no estabelecimento achado pelo nome: ${mover.filter((m) => m.origem === 'estabelecimento').length}`);
+console.log(`  pin no estabelecimento da Overture Maps: ${mover.filter((m) => m.origem === 'overture').length}`);
+console.log(`  pin no estabelecimento achado pelo nome (OSM): ${mover.filter((m) => m.origem === 'estabelecimento').length}`);
 console.log(`  pin movido para o endereço:             ${mover.filter((m) => m.origem === 'endereco').length} (${mover.filter((m) => m.distancia == null).length} não tinham ponto)`);
 console.log(`  longe, mas endereço fora do bairro do cadastro (fica o CNES): ${duvidoso}`);
 console.log(`  endereço não encontrado (fica o CNES):  ${semResposta}`);

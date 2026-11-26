@@ -34,7 +34,7 @@ export function distanciaAteCaixa(lat: number, lon: number, a: Achado): number {
 
 export type Decisao =
   | { acao: 'manter'; distancia: number }
-  | { acao: 'mover'; lat: number; lon: number; distancia: number | null; origem: 'endereco' | 'estabelecimento' }
+  | { acao: 'mover'; lat: number; lon: number; distancia: number | null; origem: 'endereco' | 'estabelecimento' | 'overture' }
   | { acao: 'duvidoso'; distancia: number }
   | { acao: 'sem_resposta' };
 
@@ -46,6 +46,8 @@ export const LIMITE_LOCAL_KM = 1.5;
 export const FOLGA_LOCAL_KM = 0.05; // 50 m (pedido do usuário: 1 km é muita coisa)
 /** Um estabelecimento achado só vale se ficar até esta distância do ponto do CNES, do endereço ou do bairro. */
 export const LIMITE_CNES_KM = 2;
+/** Distância máxima entre o estabelecimento e um endereço já provado no bairro para valer a mesma prova. */
+export const COLADO_KM = 0.5;
 
 export type Contexto = {
   /** bairro escrito no cadastro */
@@ -59,7 +61,10 @@ export type Contexto = {
   /** tipo da unidade, rua do cadastro e os estabelecimentos desse tipo achados nessa rua */
   categoria?: string;
   logradouro?: string | null;
+  numero?: string | null;
   locaisNaRua?: Achado[];
+  /** estabelecimentos de saúde da Overture Maps perto da unidade (base aberta de lugares; vem antes do OpenStreetMap) */
+  locaisOverture?: Achado[];
 };
 
 /** O achado cita o bairro do cadastro? Um trecho inteiro do nome (fora a rua e o município) tem de aparecer no bairro.
@@ -76,21 +81,42 @@ export function citaBairro(achado: Achado, bairro: string | null, municipio = ''
 
 // Palavras que quase toda unidade tem no nome: não servem para dizer que dois nomes são o mesmo lugar.
 const COMUNS = new Set(
-  'sms ses rj ap upa 24h 24 horas cf cms caps capsi ubs ubsf usf esf psf mmf unidade unidades basica saude familia clinica centro municipal estadual federal hospital policlinica posto estrategia atencao psicossocial psico social pronto atendimento socorro geral maternidade doutor doutora prefeito professor vereador padre tipo para'.split(' '),
+  'sms ses rj ap upa 24h 24 horas cf cms caps capsi ubs ubsf usf esf psf mmf unidade unidades basica saude familia clinica centro municipal estadual federal hospital policlinica posto estrategia atencao psicossocial psico social pronto atendimento socorro geral maternidade doutor doutora farmacia prefeito professor vereador padre tipo para'.split(' '),
 );
-export function palavrasProprias(nome: string): string[] {
-  return nomeBusca(nome).split(' ').filter((p) => p.length >= 4 && !COMUNS.has(p) && !/^\d+$/.test(p));
+/** Palavras que distinguem o nome. `lugares` (bairro e município do cadastro) também saem: "UPA Jacarepaguá" não é
+ *  o mesmo lugar que "Cartão de Todos Jacarepaguá". O CNES corta nomes ("JACAREPAGU"), por isso vale o começo da palavra. */
+export function palavrasProprias(nome: string, lugares: string[] = []): string[] {
+  const deLugar = lugares.flatMap((l) => nomeBusca(l).split(' ')).filter((p) => p.length >= 4);
+  return nomeBusca(nome)
+    .split(' ')
+    .filter((p) => p.length >= 4 && !COMUNS.has(p) && !/^\d+$/.test(p) && !deLugar.some((l) => p.startsWith(l) || l.startsWith(p)));
 }
-const EH_SAUDE = (a: Achado) => a.classe === 'healthcare' || (a.classe === 'amenity' && ['hospital', 'clinic', 'doctors', 'social_facility', 'health_post'].includes(a.tipo));
+// Grafias que variam entre o CNES e os mapas.
+// Também tira o tipo da via, por extenso ou abreviado ("Pq.", "Estr.", "R."), dos dois lados.
+const TIPOS = /\b(rua|r|avenida|av|estrada|estr|est|parque|pq|praca|pca|pc|travessa|tv|trav|alameda|al|rodovia|rod|largo|lgo|ladeira|lad|beco|via|vila|caminho)\b/g;
+const grafia = (t: string) => t.replace(/\bmanoel\b/g, 'manuel').replace(/\bluis\b/g, 'luiz').replace(TIPOS, ' ').replace(/\s+/g, ' ').trim();
+// Números de unidade ("Guarani I" e "Guarani III" são postos diferentes) e coisas que só ficam ao lado do prédio.
+const NUMERAIS = (t: string) => nomeBusca(t).split(' ').filter((p) => /^(i{1,3}|iv|v|vi{1,3}|ix|x|\d{1,2})$/.test(p)).join(' ');
+const ANEXO = /^(bicicletario|estacionamento|ponto de onibus)/;
+export const numeraisConflitam = (a: string, b: string) => {
+  const [x, y] = [NUMERAIS(a), NUMERAIS(b)];
+  return x !== '' && y !== '' && x !== y;
+};
+const EH_SAUDE_BASE = (a: Achado) => a.classe === 'healthcare' || (a.classe === 'amenity' && ['hospital', 'clinic', 'doctors', 'social_facility', 'health_post'].includes(a.tipo));
+const EH_SAUDE = (a: Achado) => EH_SAUDE_BASE(a) && !ANEXO.test(nomeBusca(a.nome.split(',')[0]));
 
-/** O achado é um estabelecimento de saúde com o mesmo nome? Exige pelo menos metade das palavras próprias (e ao menos uma). */
-export function mesmoEstabelecimento(a: Achado, nome: string): boolean {
-  if (!EH_SAUDE(a)) return false;
-  const minhas = palavrasProprias(nome);
+/** O achado é um estabelecimento de saúde com o mesmo nome? Exige palavras próprias em comum (ao menos uma) dos dois lados. */
+export function mesmoEstabelecimento(a: Achado, nome: string, lugares: string[] = [], categoria = ''): boolean {
+  if (!EH_SAUDE(a) || numeraisConflitam(nome, a.nome.split(',')[0])) return false;
+  // UPA e CAPS: o nome no mapa tem de dizer o tipo ("Centro Médico João XXIII" não é a "UPA João XXIII").
+  const titulo = ` ${nomeBusca(a.nome.split(',')[0])} `;
+  if ((categoria === 'upa' || categoria === 'caps') && !CHAVES_DO_TIPO[categoria].some((c) => titulo.includes(` ${c} `)) && !(categoria === 'upa' && /emergency/.test(a.tipo))) return false;
+  const minhas = palavrasProprias(nome, lugares);
   if (!minhas.length) return false;
-  const dele = new Set(palavrasProprias(a.nome.split(',')[0]));
+  const dele = new Set(palavrasProprias(a.nome.split(',')[0], lugares));
   const comuns = minhas.filter((p) => dele.has(p)).length;
-  return comuns >= 1 && comuns >= minhas.length / 2;
+  // Dos dois lados: metade das minhas palavras e mais da metade das dele ("Tratamento da Mulher" não é "Tratamento da Criança").
+  return comuns >= 1 && comuns >= minhas.length / 2 && comuns > dele.size / 2;
 }
 
 // Como cada tipo costuma aparecer no nome do estabelecimento no mapa.
@@ -105,20 +131,24 @@ const CHAVES_DO_TIPO: Record<string, string[]> = {
 
 /** Estabelecimento de saúde do mesmo tipo, na rua do cadastro, sem nome próprio que contradiga o da unidade.
  *  Serve para os que estão no mapa só como "UPA" ou "CAPS", sem o nome completo. */
-export function mesmoTipoNaRua(a: Achado, categoria: string, nome: string, logradouro: string | null | undefined): boolean {
-  if (!EH_SAUDE(a)) return false;
-  const via = nomeBusca(semTipoDeVia(logradouro ?? ''));
-  const partes = a.nome.split(',').map((p) => nomeBusca(p));
+export function mesmoTipoNaRua(a: Achado, categoria: string, nome: string, logradouro: string | null | undefined, lugares: string[] = [], numero: string | null = null): boolean {
+  if (!EH_SAUDE(a) || numeraisConflitam(nome, a.nome.split(',')[0])) return false;
+  // Mesmo número de porta (com folga de 100): "R. São Pedro, 455" não é a unidade do 804.
+  const meu = Number(numero);
+  const dele1 = Number(a.nome.match(/,\s*[^,]*?\b(\d{1,5})\b/)?.[1]);
+  if (meu > 0 && dele1 > 0 && Math.abs(meu - dele1) > 100) return false;
+  const via = grafia(nomeBusca(semTipoDeVia(logradouro ?? '')));
+  const partes = a.nome.split(',').map((p) => grafia(nomeBusca(p)));
   if (via.length < 5 || !partes.slice(1).some((p) => p.includes(via))) return false;
   const titulo = partes[0];
   if (!(CHAVES_DO_TIPO[categoria] ?? []).some((c) => ` ${titulo} `.includes(` ${c} `)) && !(categoria === 'hospital' && a.tipo === 'hospital')) return false;
-  const dele = palavrasProprias(a.nome.split(',')[0]);
-  const minhas = new Set(palavrasProprias(nome));
+  const dele = palavrasProprias(a.nome.split(',')[0], lugares);
+  const minhas = new Set(palavrasProprias(nome, lugares));
   return dele.length === 0 || dele.some((p) => minhas.has(p));
 }
 
 /** Regra, em ordem:
- *  1) o próprio estabelecimento achado pelo nome, se ficar perto do endereço ou no bairro do cadastro → pin vai para ele;
+ *  1) o próprio estabelecimento achado pelo nome (primeiro na Overture Maps, depois no OpenStreetMap), se ficar perto do endereço ou no bairro do cadastro → pin vai para ele;
  *  2) ponto do CNES perto da rua do endereço → mantém;
  *  3) longe → só move para o endereço se ele ficar no bairro do cadastro (ruas de mesmo nome existem em vários bairros). */
 export function decidir(ponto: { lat: number; lon: number } | null, achados: Achado[], contexto: Contexto, noMunicipio: (lat: number, lon: number) => boolean): Decisao {
@@ -127,22 +157,41 @@ export function decidir(ponto: { lat: number; lon: number } | null, achados: Ach
   const ateOBairro = (a: Achado) => Math.min(...lugares.map((l) => distanciaAteCaixa(a.lat, a.lon, l)));
   const distancia = ponto && validos.length ? Math.min(...validos.map((a) => distanciaAteCaixa(ponto.lat, ponto.lon, a))) : null;
 
-  const candidatos = [
-    ...(contexto.locais ?? []).filter((l) => mesmoEstabelecimento(l, contexto.nome ?? '')),
-    ...(contexto.locaisNaRua ?? []).filter((l) => mesmoTipoNaRua(l, contexto.categoria ?? '', contexto.nome ?? '', contexto.logradouro)),
-  ].filter(
-    (l) =>
-      noMunicipio(l.lat, l.lon) &&
-      ((ponto != null && distanciaKm(ponto.lat, ponto.lon, l.lat, l.lon) <= LIMITE_CNES_KM) ||
-        validos.some((a) => distanciaAteCaixa(l.lat, l.lon, a) <= LIMITE_LOCAL_KM) ||
-        (lugares.length > 0 && ateOBairro(l) <= LIMITE_BAIRRO_KM)),
-  );
-  // Vários candidatos: fica o mais perto do ponto do CNES (o erro costuma ser pequeno).
-  const local = ponto ? candidatos.sort((a, b) => distanciaKm(ponto.lat, ponto.lon, a.lat, a.lon) - distanciaKm(ponto.lat, ponto.lon, b.lat, b.lon))[0] : candidatos[0];
-  if (local) {
+  // Perto do ponto do CNES basta. Longe dele (o CNES pode estar a km), só com a prova do bairro do cadastro:
+  // nomes e ruas se repetem pela cidade, e um homônimo do outro lado estragaria um pin.
+  // Prova do bairro: perto do lugar do bairro no mapa, ou colado (até 500 m) num endereço que cita o bairro do cadastro.
+  const enderecosDoBairro = validos.filter((a) => (lugares.length ? ateOBairro(a) <= LIMITE_BAIRRO_KM : citaBairro(a, contexto.bairro, contexto.municipio)));
+  const noBairro = (l: Achado) =>
+    (lugares.length > 0 && ateOBairro(l) <= LIMITE_BAIRRO_KM) || enderecosDoBairro.some((a) => distanciaAteCaixa(l.lat, l.lon, a) <= COLADO_KM);
+  const aceitavel = (l: Achado) =>
+    noMunicipio(l.lat, l.lon) &&
+    ((ponto != null && distanciaKm(ponto.lat, ponto.lon, l.lat, l.lon) <= LIMITE_CNES_KM) ||
+      noBairro(l) ||
+      (lugares.length === 0 && ponto == null && validos.some((a) => distanciaAteCaixa(l.lat, l.lon, a) <= LIMITE_LOCAL_KM)));
+  const lugaresDoCadastro = [contexto.bairro ?? '', contexto.municipio ?? ''];
+  const nome = contexto.nome ?? '';
+  const porNome = (l: Achado) => mesmoEstabelecimento(l, nome, lugaresDoCadastro, contexto.categoria ?? '');
+  const porTipoNaRua = (l: Achado) => mesmoTipoNaRua(l, contexto.categoria ?? '', nome, contexto.logradouro, lugaresDoCadastro, contexto.numero ?? null);
+  const doMesmoLugar = (lista: Achado[] | undefined) => (lista ?? []).filter((l) => porNome(l) || porTipoNaRua(l));
+  // Vários candidatos: fica o mais perto da rua do endereço; sem rua achada, o mais perto do ponto do CNES.
+  const ateARua = (l: Achado) => (validos.length ? Math.min(...validos.map((a) => distanciaAteCaixa(l.lat, l.lon, a))) : ponto ? distanciaKm(ponto.lat, ponto.lon, l.lat, l.lon) : 0);
+  const maisPerto = (c: Achado[]) => [...c].sort((a, b) => ateARua(a) - ateARua(b))[0];
+  const fontes: [Achado[], 'overture' | 'estabelecimento'][] = [
+    [doMesmoLugar(contexto.locaisOverture).filter(aceitavel), 'overture'],
+    [
+      [
+        ...(contexto.locais ?? []).filter(porNome),
+        ...(contexto.locaisNaRua ?? []).filter(porTipoNaRua),
+      ].filter(aceitavel),
+      'estabelecimento',
+    ],
+  ];
+  for (const [candidatos, origem] of fontes) {
+    const local = maisPerto(candidatos);
+    if (!local) continue;
     const d = ponto ? distanciaKm(ponto.lat, ponto.lon, local.lat, local.lon) : null;
     if (d != null && d <= FOLGA_LOCAL_KM) return { acao: 'manter', distancia: d };
-    return { acao: 'mover', lat: local.lat, lon: local.lon, distancia: d, origem: 'estabelecimento' };
+    return { acao: 'mover', lat: local.lat, lon: local.lon, distancia: d, origem };
   }
 
   if (!validos.length) return { acao: 'sem_resposta' };
