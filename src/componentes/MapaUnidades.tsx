@@ -32,7 +32,7 @@ import { Logo } from './Logo';
 import { Carregando } from './Carregando';
 import { Norte } from './Norte';
 
-type Ponto = [string, string, number, number, Categoria, number, 0 | 1, string?];
+type Ponto = [string, string, number, number, Categoria, number, 0 | 1, string?, (0 | 1 | 2)?];
 type RespostaMapa = { modo: 'online' | 'offline'; fonte: { nome: string; atualizado_em: string }; dados: Ponto[] };
 type Ficha = {
   cnes: string;
@@ -98,6 +98,12 @@ function iconePin(cat: Categoria, destaque = false): L.DivIcon {
 // Texto do CNES é todo em maiúsculas: deixa legível ("RUA DAS FLORES" -> "Rua das Flores").
 const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'em', 'na', 'no']);
 /** Título curto da lista: "Taquara e arredores", "Perto de você", "Perto de 24358-080". */
+/** Rótulo do tipo na lista: separa hospital geral de especializado. */
+function nomeDoTipo(p: { cat: Categoria; nivel?: number; sus?: boolean }): string {
+  if (p.cat !== 'hospital') return CATEGORIAS[p.cat].nomeCurto;
+  return `${p.nivel === 2 ? 'Hospital especializado' : p.nivel === 0 ? 'Hospital geral 24 h' : 'Hospital geral'}${p.sus === false ? ' (sem SUS ambulatorial)' : ''}`;
+}
+
 function tituloLista(o: { origem: string; rotulo: string }): string {
   return o.origem === 'bairro' ? `${o.rotulo} e arredores` : o.origem === 'gps' ? 'Perto de você' : `Perto de ${o.rotulo}`;
 }
@@ -574,29 +580,33 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
     // Bairro: primeiro todas as unidades cadastradas nesse bairro (no CNES), depois as de perto. Nos outros casos, as 8 mais perto.
     const chave = origem.origem === 'bairro' ? nomeBusca(origem.rotulo) : '';
     const todas = visiveisPorFiltro
-      .map(([cnes, nome, lat, lon, cat, mun, , bairro]) => ({ cnes, nome, lat, lon, cat, km: distanciaKm(origem.lat, origem.lon, lat, lon), doBairro: chave !== '' && mesmoBairro(bairro ?? '', chave) && (origem.municipioId == null || mun === origem.municipioId) }))
+      .map(([cnes, nome, lat, lon, cat, mun, sus, bairro, nivel]) => ({ cnes, nome, lat, lon, cat, nivel: nivel ?? 1, especializado: nivel === 2, sus: sus === 1, km: distanciaKm(origem.lat, origem.lon, lat, lon), doBairro: chave !== '' && mesmoBairro(bairro ?? '', chave) && (origem.municipioId == null || mun === origem.municipioId) }))
       .sort((a, b) => Number(b.doBairro) - Number(a.doBairro) || a.km - b.km);
     const doBairro = todas.filter((p) => p.doBairro).length;
     // Escolhe pela distância (as do bairro e as mais perto) e mostra pela prioridade: UPA, clínica da família, hospital...
-    const escolhidas = todas.slice(0, Math.max(8, doBairro + 3));
-    // Regra do usuário: a UPA e o hospital mais próximos sempre entram na lista, mesmo longe (se o filtro não os esconde).
-    for (const cat of ['upa', 'hospital'] as const)
-      if (!escolhidas.some((p) => p.cat === cat)) {
-        const maisPerto = todas.filter((p) => p.cat === cat).sort((a, b) => a.km - b.km)[0];
-        if (maisPerto) escolhidas.push({ ...maisPerto, doBairro: false });
-      }
+    // Um tipo escolhido: todas dele até 20 km (pega os bairros vizinhos), no mínimo 8 e no máximo 25.
+    // "Ver tudo": as do bairro e as mais perto, um pouco mais folgado.
+    const escolhidas = tipo
+      ? todas.filter((p, i) => p.doBairro || i < 8 || (p.km <= 20 && i < 25))
+      : todas.slice(0, Math.max(12, doBairro + 5));
+    // Regra do usuário: a UPA e o hospital geral 24 h mais perto sempre entram na lista, mesmo longe (se o filtro não os esconde).
+    // Em "Ver tudo" entram as 2 UPAs e os 3 hospitais gerais 24 h mais perto (os grandes hospitais da região, mesmo em bairros vizinhos).
+    for (const [cat, quantos, vale] of [['upa', 2, () => true], ['hospital', 3, (p: { nivel: number; sus: boolean }) => p.nivel === 0 && p.sus]] as const)
+      for (const p of todas.filter((x) => x.cat === cat && vale(x)).sort((a, b) => a.km - b.km).slice(0, tipo ? 1 : quantos))
+        if (!escolhidas.some((e) => e.cnes === p.cnes)) escolhidas.push({ ...p, doBairro: false });
     return escolhidas.sort(porPrioridade);
-  }, [origem, visiveisPorFiltro]);
+  }, [origem, visiveisPorFiltro, tipo]);
   // Distância até a mais perto de cada tipo (para as opções de "O que você procura?").
   const maisPertoPorTipo = useMemo(() => {
     const d: Partial<Record<Categoria, number>> = {};
-    if (origem) for (const [, , lat, lon, cat] of base) d[cat] = Math.min(d[cat] ?? Infinity, distanciaKm(origem.lat, origem.lon, lat, lon));
+    // Hospital: conta o geral 24 h mais perto que atende pelo SUS (o especializado não serve como "hospital mais perto").
+    if (origem) for (const [, , lat, lon, cat, , sus, , nivel] of base) if (!(cat === 'hospital' && (nivel !== 0 || sus === 0))) d[cat] = Math.min(d[cat] ?? Infinity, distanciaKm(origem.lat, origem.lon, lat, lon));
     return d;
   }, [origem, base]);
   // Lugar novo: volta a perguntar (o contorno do bairro só ajusta o centro, não conta como lugar novo).
   const lugar = origem ? `${origem.origem}|${origem.rotulo}` : '';
   useEffect(() => setEscolheuTipo(false), [lugar]);
-  const hospitalMaisPerto = perto.filter((p) => p.cat === 'hospital').sort((a, b) => a.km - b.km)[0]?.cnes;
+  const hospitalMaisPerto = perto.filter((p) => p.cat === 'hospital' && p.nivel === 0 && p.sus).sort((a, b) => a.km - b.km)[0]?.cnes;
 
   // Escolher pela lista também leva o mapa até a unidade (pelo mapa ela já está à vista).
   const escolher = (cnes: string, voar = false) => {
@@ -652,7 +662,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                     <IconeCategoria categoria={p.cat} tamanho={18} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{p.nome}</span>
-                      <span className="text-xs text-texto-sec">{CATEGORIAS[p.cat].nomeCurto}{p.cnes === hospitalMaisPerto ? ' · o mais perto' : origem.origem === 'bairro' && (p.doBairro ? ' · no bairro' : ' · perto')}</span>
+                      <span className="text-xs text-texto-sec">{nomeDoTipo(p)}{p.cnes === hospitalMaisPerto ? ' · o mais perto' : origem.origem === 'bairro' && (p.doBairro ? ' · no bairro' : ' · perto')}</span>
                     </span>
                     <span className="shrink-0 font-titulo text-base tabular-nums">{formatarDistancia(p.km)}</span>
                   </button>
@@ -772,7 +782,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{p.nome}</span>
                         <span className="block text-xs text-texto-sec">
-                          {CATEGORIAS[p.cat].nomeCurto}
+                          {nomeDoTipo(p)}
                           {p.cnes === hospitalMaisPerto ? ' · o mais perto' : origem.origem === 'bairro' && (p.doBairro ? ' · no bairro' : ' · perto')}
                         </span>
                       </span>

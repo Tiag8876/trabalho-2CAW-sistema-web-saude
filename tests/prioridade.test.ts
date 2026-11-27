@@ -20,4 +20,13 @@ describe('prioridade da lista', () => {
     ].sort(porPrioridade);
     expect(l.map((x) => x.n)).toEqual(['cf-perto', 'cf-longe', 'upa-fora']);
   });
+  it('hospital: geral 24 h antes do geral e do especializado; sem SUS ambulatorial por último', () => {
+    const l = [
+      { n: 'dermato', cat: 'hospital' as const, km: 1.5, nivel: 1, sus: true },
+      { n: 'psiq', cat: 'hospital' as const, km: 1, nivel: 2, sus: true },
+      { n: 'militar', cat: 'hospital' as const, km: 4, nivel: 0, sus: false },
+      { n: 'cardoso', cat: 'hospital' as const, km: 5.8, nivel: 0, sus: true },
+    ].sort(porPrioridade);
+    expect(l.map((x) => x.n)).toEqual(['cardoso', 'dermato', 'psiq', 'militar']);
+  });
 });
