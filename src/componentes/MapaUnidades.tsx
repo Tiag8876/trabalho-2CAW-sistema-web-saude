@@ -7,6 +7,7 @@
 // Carregado sob demanda (lazy): o Leaflet só é baixado quando o mapa aparece.
 import { nomeBusca } from '../../shared/texto';
 import { mesmoBairro } from '../util/bairro';
+import { porPrioridade } from '../util/prioridade';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -562,13 +563,14 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
   // As mais próximas da origem (calculado aqui no navegador), respeitando os filtros.
   const perto = useMemo(() => {
     if (!origem) return [];
-    // Bairro: primeiro todas as unidades cadastradas nesse bairro (no CNES), depois as de perto. Nos outros casos, só a distância.
+    // Bairro: primeiro todas as unidades cadastradas nesse bairro (no CNES), depois as de perto. Nos outros casos, as 8 mais perto.
     const chave = origem.origem === 'bairro' ? nomeBusca(origem.rotulo) : '';
     const todas = visiveisPorFiltro
       .map(([cnes, nome, lat, lon, cat, mun, , bairro]) => ({ cnes, nome, lat, lon, cat, km: distanciaKm(origem.lat, origem.lon, lat, lon), doBairro: chave !== '' && mesmoBairro(bairro ?? '', chave) && (origem.municipioId == null || mun === origem.municipioId) }))
       .sort((a, b) => Number(b.doBairro) - Number(a.doBairro) || a.km - b.km);
     const doBairro = todas.filter((p) => p.doBairro).length;
-    return todas.slice(0, Math.max(8, doBairro + 3));
+    // Escolhe pela distância (as do bairro e as mais perto) e mostra pela prioridade: UPA, clínica da família, hospital...
+    return todas.slice(0, Math.max(8, doBairro + 3)).sort(porPrioridade);
   }, [origem, visiveisPorFiltro]);
 
   // Escolher pela lista também leva o mapa até a unidade (pelo mapa ela já está à vista).
