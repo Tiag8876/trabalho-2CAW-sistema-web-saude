@@ -133,6 +133,10 @@ describe('link "Como chegar"', () => {
     expect(decodeURIComponent(link)).toContain('destination=RUA SIQUEIRA CAMPOS, 129 - COPACABANA - Rio de Janeiro - RJ');
     expect(link).not.toContain('-22.9');
   });
+  it('pin conferido no próprio prédio: a rota vai até o ponto do pin', () => {
+    expect(linkComoChegar({ ...u, localizacao_origem: 'overture' })).toContain('destination=-22.9,-43.2');
+    expect(linkComoChegar({ ...u, localizacao_origem: 'endereco' })).not.toContain('-22.9');
+  });
   it('sem número ("S/N") não inventa número; sem rua usa o nome; sem nada, o ponto', () => {
     expect(decodeURIComponent(linkComoChegar({ ...u, numero: 'S/N' })!)).toContain('destination=RUA SIQUEIRA CAMPOS - COPACABANA');
     expect(decodeURIComponent(linkComoChegar({ ...u, logradouro: null })!)).toContain('destination=UPA Teste - Rio de Janeiro - RJ');

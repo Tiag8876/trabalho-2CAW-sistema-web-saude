@@ -39,6 +39,8 @@ type Ficha = {
   numero: string | null;
   bairro: string | null;
   localizacao_origem?: 'cnes' | 'endereco' | 'estabelecimento' | 'overture';
+  rua_mapa?: string | null;
+  cep_mapa?: string | null;
   cep: string | null;
   telefone: string | null;
   turno: string | null;
@@ -374,8 +376,11 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
   if (carregando && !ficha) return <Carregando texto="Abrindo a ficha da unidade..." />;
   if (!ficha) return null;
   const c = CATEGORIAS[ficha.categoria];
-  const endereco = [legivel(ficha.logradouro), ficha.numero && ficha.numero !== 'S/N' ? ficha.numero : ficha.numero ? 's/nº' : ''].filter(Boolean).join(', ');
-  const cep = formatarCep(ficha.cep);
+  const enderecoCnes = [legivel(ficha.logradouro), ficha.numero && ficha.numero !== 'S/N' ? ficha.numero : ficha.numero ? 's/nº' : ''].filter(Boolean).join(', ');
+  // Pin conferido na Overture: mostra o endereço que acompanha esse lugar (bate com o pin); o do CNES fica numa linha pequena.
+  const endereco = ficha.rua_mapa || enderecoCnes;
+  const cep = formatarCep((ficha.rua_mapa ? ficha.cep_mapa : ficha.cep) ?? null);
+  const cnesDifere = !!ficha.rua_mapa && nomeBusca(ficha.rua_mapa.replace(/\b(r|av|estr|pq|pca|rua|avenida|estrada|parque|praca)\b\.?/gi, '')) !== nomeBusca(`${ficha.logradouro ?? ''} ${ficha.numero ?? ''}`.replace(/\b(rua|r|av|avenida|estrada|est|parque|praca)\b/gi, ''));
   const turno = turnoLegivel(ficha.turno);
   const rota = linkComoChegar(ficha);
   const servicos = [
@@ -418,6 +423,12 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
           {endereco || 'Não informado ao CNES'}
           {ficha.bairro ? `, ${legivel(ficha.bairro)}` : ''} · {ficha.municipio}
           {cep ? ` · CEP ${cep}` : ''}
+          {cnesDifere && (
+            <span className="block text-[11px] text-texto-sec">
+              No cadastro do CNES: {enderecoCnes || 'não informado'}
+              {formatarCep(ficha.cep) ? ` · CEP ${formatarCep(ficha.cep)}` : ''}
+            </span>
+          )}
         </Linha>
         {turno && <Linha rotulo="Horário">{turno}</Linha>}
         {ficha.telefone && (
