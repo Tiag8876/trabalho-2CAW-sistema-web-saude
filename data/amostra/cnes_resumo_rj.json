@@ -1,18 +1,18 @@
 {
  "fonte": "CNES (dadosabertos.saude.gov.br) e IBGE, gerado do banco por scripts/gerar-amostras.ts",
  "atualizado_em": "2026-11-18",
- "total": 3038,
+ "total": 2974,
  "municipios": 92,
  "com_unidade": 92,
- "atende_sus": 2768,
- "abertas_24h": 459,
+ "atende_sus": 2749,
+ "abertas_24h": 443,
  "sem_localizacao": 0,
  "por_categoria": {
-  "ubs": 2145,
-  "upa": 153,
-  "hospital": 144,
+  "ubs": 2109,
+  "upa": 151,
+  "hospital": 138,
   "caps": 209,
-  "maternidade": 123,
-  "policlinica": 264
+  "maternidade": 119,
+  "policlinica": 248
  }
 }
