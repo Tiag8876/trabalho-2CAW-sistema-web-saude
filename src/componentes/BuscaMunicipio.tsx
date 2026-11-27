@@ -61,6 +61,8 @@ export function BuscaMunicipio({ aoEscolher, aoEscolherBairro, aoBuscarCep, rotu
 
   const escolher = (x: Sugestao) => {
     setAberta(false);
+    // Tira o foco do campo: no celular o teclado fecha e o mapa com o resultado aparece inteiro.
+    campo.current?.blur();
     if (x.tipo === 'municipio') {
       setTexto(x.m.nome);
       aoEscolher(x.m);
@@ -92,6 +94,7 @@ export function BuscaMunicipio({ aoEscolher, aoEscolherBairro, aoBuscarCep, rotu
     e.preventDefault();
     if (aoBuscarCep && E_CEP.test(texto)) {
       setAberta(false);
+      campo.current?.blur();
       aoBuscarCep(texto.replace(/\D/g, ''));
       return;
     }
