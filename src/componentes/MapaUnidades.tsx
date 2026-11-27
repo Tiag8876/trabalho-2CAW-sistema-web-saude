@@ -19,6 +19,7 @@ import { rotaApi } from '../dominio/teste';
 import { prefereMenosMovimento } from '../ganchos/useMenosMovimento';
 import { useLocalizacao } from '../ganchos/useLocalizacao';
 import { useTelaLarga } from '../ganchos/useTelaLarga';
+import { useTelaBaixa } from '../ganchos/useTelaBaixa';
 import { CLASSE_FOLHA, FolhaConvite } from './FolhaConvite';
 import { distanciaKm, formatarDistancia } from '../util/distancia';
 import { linkComoChegar } from '../util/rota';
@@ -637,6 +638,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
 
   const emPainel = modo === 'painel';
   const emApp = modo === 'app' || emPainel;
+  const telaBaixa = useTelaBaixa();
   // No celular, a busca cobre o topo do mapa e a folha cobre a base: o enquadramento desconta essas faixas.
   const margem: Margem = emPainel ? { topo: 24, base: 24, esq: 400 } : emApp ? { topo: 100, base: 130 } : SEM_MARGEM;
   const renderMapa = (classe: string) => (
@@ -673,7 +675,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
   if (emApp) {
     // Pílula de 34 px de altura; o ::before invisível estende a área de toque para 44 px.
     const chip = "relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-2.5 text-[13px] font-semibold shadow-[1px_2px_0_rgb(20_40_58/0.2)] before:absolute before:-inset-y-[5px] before:inset-x-0 before:content-[''] baixa:h-[30px] baixa:gap-1 baixa:px-2 baixa:text-[12.5px] baixa:before:-inset-y-[7px]";
-    const curta = emPainel ? 6 : 3;
+    const curta = emPainel ? 6 : telaBaixa ? 2 : 3;
     const pertoVisiveis = verTodasPerto ? perto : perto.slice(0, curta);
     const quantosNoBairro = perto.filter((p) => p.doBairro).length;
     const noMunicipio = alvo?.tipo === 'municipio' && municipioId != null ? visiveisPorFiltro.filter((p) => p[5] === municipioId).length : null;
@@ -703,17 +705,23 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
           ) : origem && perto.length > 0 ? (
             <section aria-labelledby="titulo-perto">
               <div className="flex items-center justify-between gap-2">
-                <h3 id="titulo-perto" className="font-titulo text-base">
+                <h3 id="titulo-perto" className="min-w-0 truncate font-titulo text-base baixa:text-[15px]">
                   {origem.origem === 'bairro' ? `Unidades em ${origem.rotulo} e perto` : `Mais perto ${origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}`}
                 </h3>
+                {/* Tela baixa: "ver todas" sobe para o título (sem linha extra embaixo). */}
+                {telaBaixa && perto.length > curta && (
+                  <button type="button" onClick={() => setVerTodasPerto((v) => !v)} className="-my-1 ml-auto min-h-11 shrink-0 px-1 text-[13px] font-bold text-azul-texto">
+                    {verTodasPerto ? 'Menos' : `Ver todas (${perto.length})`}
+                  </button>
+                )}
                 <button type="button" onClick={() => { setOrigem(null); setVerTodasPerto(false); }} className="-my-1 -mr-2 grid min-h-11 min-w-11 place-items-center text-lg text-texto-sec" aria-label="Limpar a busca por proximidade">
                   ×
                 </button>
               </div>
               {origem.aproximado && <p className="text-xs text-texto-sec">Posição aproximada: centro do município.</p>}
               {origem.origem === 'bairro' && (
-                <p className="text-xs text-texto-sec">
-                  {quantosNoBairro > 0 ? `${quantosNoBairro} ${quantosNoBairro === 1 ? 'unidade cadastrada' : 'unidades cadastradas'} no bairro, depois as de perto.` : 'Nenhuma unidade cadastrada neste bairro; abaixo, as mais perto.'}
+                <p className="text-xs text-texto-sec baixa:text-[11px]">
+                  {quantosNoBairro > 0 ? (telaBaixa ? `${quantosNoBairro} no bairro, depois as de perto.` : `${quantosNoBairro} ${quantosNoBairro === 1 ? 'unidade cadastrada' : 'unidades cadastradas'} no bairro, depois as de perto.`) : 'Nenhuma unidade cadastrada neste bairro; abaixo, as mais perto.'}
                 </p>
               )}
               <ol className={verTodasPerto ? (emPainel ? 'max-h-[42vh] overflow-auto' : 'max-h-[40vh] overflow-auto') : ''}>
@@ -733,7 +741,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                   </li>
                 ))}
               </ol>
-              {perto.length > curta && (
+              {perto.length > curta && !telaBaixa && (
                 <button type="button" onClick={() => setVerTodasPerto((v) => !v)} className="min-h-11 w-full text-sm font-bold text-azul-texto">
                   {verTodasPerto ? 'Ver menos' : `Ver mais ${perto.length - curta}`}
                 </button>
