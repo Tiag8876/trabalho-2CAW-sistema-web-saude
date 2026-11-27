@@ -96,6 +96,11 @@ function iconePin(cat: Categoria, destaque = false): L.DivIcon {
 
 // Texto do CNES é todo em maiúsculas: deixa legível ("RUA DAS FLORES" -> "Rua das Flores").
 const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'em', 'na', 'no']);
+/** Título curto da lista: "Taquara e arredores", "Perto de você", "Perto de 24358-080". */
+function tituloLista(o: { origem: string; rotulo: string }): string {
+  return o.origem === 'bairro' ? `${o.rotulo} e arredores` : o.origem === 'gps' ? 'Perto de você' : `Perto de ${o.rotulo}`;
+}
+
 function legivel(t: string | null): string {
   if (!t) return '';
   return t
@@ -612,7 +617,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
               : `mt-2 min-w-0 ${cheia ? 'max-h-[30vh] overflow-auto' : ''}`
           }>
             <h3 id="titulo-perto" className="px-1 font-titulo text-lg">
-              {origem.origem === 'bairro' ? `Unidades em ${origem.rotulo} e perto` : `Mais perto ${origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}`}
+              {tituloLista(origem)}
               {origem.aproximado && <span className="ml-2 font-texto text-xs text-texto-sec">(posição aproximada: centro do município)</span>}
             </h3>
             {/* minmax(0,1fr) e min-w-0: nomes longos são cortados com "..." em vez de alargar a página. */}
@@ -708,7 +713,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
             <section aria-labelledby="titulo-perto">
               <div className="flex items-center justify-between gap-2">
                 <h3 id="titulo-perto" className="min-w-0 truncate font-titulo text-base baixa:text-[15px]">
-                  {origem.origem === 'bairro' ? `Unidades em ${origem.rotulo} e perto` : `Mais perto ${origem.origem === 'gps' ? 'de você' : `de ${origem.rotulo}`}`}
+                  {tituloLista(origem)}
                 </h3>
                 {/* Tela baixa: "ver todas" sobe para o título (sem linha extra embaixo). */}
                 {telaBaixa && perto.length > curta && (
@@ -721,11 +726,10 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                 </button>
               </div>
               {origem.aproximado && <p className="text-xs text-texto-sec">Posição aproximada: centro do município.</p>}
-              {origem.origem === 'bairro' && (
-                <p className="text-xs text-texto-sec baixa:text-[11px]">
-                  {quantosNoBairro > 0 ? (telaBaixa ? `${quantosNoBairro} no bairro, depois as de perto.` : `${quantosNoBairro} ${quantosNoBairro === 1 ? 'unidade cadastrada' : 'unidades cadastradas'} no bairro, depois as de perto.`) : 'Nenhuma unidade cadastrada neste bairro; abaixo, as mais perto.'}
-                </p>
-              )}
+              {/* Subtítulo em itálico coral (estilo .sobretitulo): diz a regra da ordem sem alongar o título. */}
+              <p className="text-xs italic text-coral baixa:text-[11px]">
+                {origem.origem === 'bairro' ? (quantosNoBairro > 0 ? `${quantosNoBairro} no bairro · ` : 'Nenhuma no bairro · ') : ''}UPA e clínica da família primeiro
+              </p>
               <ol className={verTodasPerto ? (emPainel ? 'max-h-[42vh] overflow-auto' : 'max-h-[40vh] overflow-auto') : ''}>
                 {pertoVisiveis.map((p) => (
                   <li key={p.cnes}>
