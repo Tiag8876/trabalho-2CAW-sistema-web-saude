@@ -5,6 +5,8 @@
 // município inteiro e desenha o contorno do IBGE) e a lista das unidades mais próximas, com distância.
 // Para teclado e leitor de tela: os pins recebem foco (Tab + Enter) e há a lista das unidades visíveis na área.
 // Carregado sob demanda (lazy): o Leaflet só é baixado quando o mapa aparece.
+import { nomeBusca } from '../../shared/texto';
+import { mesmoBairro } from '../util/bairro';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -25,7 +27,7 @@ import { IconeCategoria } from './IconeCategoria';
 import { Carregando } from './Carregando';
 import { Norte } from './Norte';
 
-type Ponto = [string, string, number, number, Categoria, number, 0 | 1];
+type Ponto = [string, string, number, number, Categoria, number, 0 | 1, string?];
 type RespostaMapa = { modo: 'online' | 'offline'; fonte: { nome: string; atualizado_em: string }; dados: Ponto[] };
 type Ficha = {
   cnes: string;
@@ -54,7 +56,7 @@ type Ficha = {
 /** O que a busca pediu ao mapa: enquadrar um município ou partir de um ponto (localização ou CEP). */
 export type Alvo =
   | { tipo: 'municipio'; id: number; nome: string }
-  | { tipo: 'ponto'; lat: number; lon: number; rotulo: string; origem: 'gps' | 'cep' | 'bairro'; aproximado?: boolean; /** nome do município (só para bairro) */ municipio?: string }
+  | { tipo: 'ponto'; lat: number; lon: number; rotulo: string; origem: 'gps' | 'cep' | 'bairro'; aproximado?: boolean; /** nome do município (só para bairro) */ municipio?: string; /** id do município (só para bairro) */ municipioId?: number }
   | null;
 type Origem = Extract<Alvo, { tipo: 'ponto' }>;
 /** Para onde o mapa voa (unidade escolhida na lista). */
@@ -546,10 +548,13 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
   // As mais próximas da origem (calculado aqui no navegador), respeitando os filtros.
   const perto = useMemo(() => {
     if (!origem) return [];
-    return visiveisPorFiltro
-      .map(([cnes, nome, lat, lon, cat]) => ({ cnes, nome, lat, lon, cat, km: distanciaKm(origem.lat, origem.lon, lat, lon) }))
-      .sort((a, b) => a.km - b.km)
-      .slice(0, 8);
+    // Bairro: primeiro todas as unidades cadastradas nesse bairro (no CNES), depois as de perto. Nos outros casos, só a distância.
+    const chave = origem.origem === 'bairro' ? nomeBusca(origem.rotulo) : '';
+    const todas = visiveisPorFiltro
+      .map(([cnes, nome, lat, lon, cat, mun, , bairro]) => ({ cnes, nome, lat, lon, cat, km: distanciaKm(origem.lat, origem.lon, lat, lon), doBairro: chave !== '' && mesmoBairro(bairro ?? '', chave) && (origem.municipioId == null || mun === origem.municipioId) }))
+      .sort((a, b) => Number(b.doBairro) - Number(a.doBairro) || a.km - b.km);
+    const doBairro = todas.filter((p) => p.doBairro).length;
+    return todas.slice(0, Math.max(8, doBairro + 3));
   }, [origem, visiveisPorFiltro]);
 
   // Escolher pela lista também leva o mapa até a unidade (pelo mapa ela já está à vista).
@@ -606,7 +611,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                     <IconeCategoria categoria={p.cat} tamanho={18} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{p.nome}</span>
-                      <span className="text-xs text-texto-sec">{CATEGORIAS[p.cat].nomeCurto}</span>
+                      <span className="text-xs text-texto-sec">{CATEGORIAS[p.cat].nomeCurto}{origem.origem === 'bairro' && (p.doBairro ? ' · no bairro' : ' · perto')}</span>
                     </span>
                     <span className="shrink-0 font-titulo text-base tabular-nums">{formatarDistancia(p.km)}</span>
                   </button>
@@ -655,7 +660,9 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
   if (emApp) {
     // Pílula de 34 px de altura; o ::before invisível estende a área de toque para 44 px.
     const chip = "relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-2.5 text-[13px] font-semibold shadow-[1px_2px_0_rgb(20_40_58/0.2)] before:absolute before:-inset-y-[5px] before:inset-x-0 before:content-['']";
-    const pertoVisiveis = verTodasPerto || emPainel ? perto.slice(0, emPainel ? 6 : 8) : perto.slice(0, 3);
+    const curta = emPainel ? 6 : 3;
+    const pertoVisiveis = verTodasPerto ? perto : perto.slice(0, curta);
+    const quantosNoBairro = perto.filter((p) => p.doBairro).length;
     const noMunicipio = alvo?.tipo === 'municipio' && municipioId != null ? visiveisPorFiltro.filter((p) => p[5] === municipioId).length : null;
     const filtros = (
       <div className={emPainel ? 'flex flex-wrap gap-1.5' : 'pointer-events-auto -mx-2 flex gap-1.5 overflow-x-auto px-2 py-1.5'} role="group" aria-label="Tipos de unidade no mapa">
@@ -691,23 +698,31 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                 </button>
               </div>
               {origem.aproximado && <p className="text-xs text-texto-sec">Posição aproximada: centro do município.</p>}
-              <ol className={verTodasPerto ? 'max-h-[40vh] overflow-auto' : ''}>
+              {origem.origem === 'bairro' && (
+                <p className="text-xs text-texto-sec">
+                  {quantosNoBairro > 0 ? `${quantosNoBairro} ${quantosNoBairro === 1 ? 'unidade cadastrada' : 'unidades cadastradas'} no bairro, depois as de perto.` : 'Nenhuma unidade cadastrada neste bairro; abaixo, as mais perto.'}
+                </p>
+              )}
+              <ol className={verTodasPerto ? (emPainel ? 'max-h-[42vh] overflow-auto' : 'max-h-[40vh] overflow-auto') : ''}>
                 {pertoVisiveis.map((p) => (
                   <li key={p.cnes}>
                     <button type="button" onClick={() => escolher(p.cnes, true)} className="flex min-h-11 w-full items-center gap-2 border-t border-dashed border-borda py-1 text-left">
                       <IconeCategoria categoria={p.cat} tamanho={18} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{p.nome}</span>
-                        <span className="block text-xs text-texto-sec">{CATEGORIAS[p.cat].nomeCurto}</span>
+                        <span className="block text-xs text-texto-sec">
+                          {CATEGORIAS[p.cat].nomeCurto}
+                          {origem.origem === 'bairro' && (p.doBairro ? ' · no bairro' : ' · perto')}
+                        </span>
                       </span>
                       <span className="shrink-0 font-titulo tabular-nums">{formatarDistancia(p.km)}</span>
                     </button>
                   </li>
                 ))}
               </ol>
-              {perto.length > 3 && !emPainel && (
+              {perto.length > curta && (
                 <button type="button" onClick={() => setVerTodasPerto((v) => !v)} className="min-h-11 w-full text-sm font-bold text-azul-texto">
-                  {verTodasPerto ? 'Ver menos' : `Ver mais ${perto.length - 3}`}
+                  {verTodasPerto ? 'Ver menos' : `Ver mais ${perto.length - curta}`}
                 </button>
               )}
             </section>

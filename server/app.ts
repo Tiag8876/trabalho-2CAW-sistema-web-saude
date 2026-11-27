@@ -245,7 +245,7 @@ app.get('/api/unidades/mapa', async (req, res) => {
   } catch {
     const dados: PontoMapa[] = (unidadesAmostra.dados as FichaUnidade[])
       .filter((u) => u.lat != null && u.lon != null)
-      .map((u) => [u.cnes, u.nome, u.lat!, u.lon!, u.categoria, u.municipio_id ?? 0, u.atende_sus ? 1 : 0]);
+      .map((u) => [u.cnes, u.nome, u.lat!, u.lon!, u.categoria, u.municipio_id ?? 0, u.atende_sus ? 1 : 0, nomeBusca(u.bairro ?? '')]);
     cache(res, 'offline');
     res.json({ modo: 'offline', fonte: { nome: 'CNES/Ministério da Saúde', atualizado_em: unidadesAmostra.atualizado_em }, contem_dados_teste: false, campos: CAMPOS_PONTO, dados });
   }
