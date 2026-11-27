@@ -26,6 +26,7 @@ import { distanciaKm, formatarDistancia } from '../util/distancia';
 import { linkComoChegar } from '../util/rota';
 import { formatarData } from '../util/datas';
 import { IconeCategoria } from './IconeCategoria';
+import { EscolhaTipo } from './EscolhaTipo';
 import { Link } from 'wouter';
 import { Logo } from './Logo';
 import { Carregando } from './Carregando';
@@ -489,6 +490,8 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
   const [erro, setErro] = useState(false);
   // Filtro de escolha direta: null = todas; tocar num tipo mostra só ele (tocar de novo volta para todas).
   const [tipo, setTipo] = useState<Categoria | null>(null);
+  // Depois de escolher o lugar, a folha pergunta o que a pessoa procura; a lista só aparece depois da escolha.
+  const [escolheuTipo, setEscolheuTipo] = useState(false);
   const [limites, setLimites] = useState<L.LatLngBounds | null>(null);
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [ficha, setFicha] = useState<Ficha | null>(null);
@@ -576,13 +579,23 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
     const doBairro = todas.filter((p) => p.doBairro).length;
     // Escolhe pela distância (as do bairro e as mais perto) e mostra pela prioridade: UPA, clínica da família, hospital...
     const escolhidas = todas.slice(0, Math.max(8, doBairro + 3));
-    // Regra do usuário: o hospital mais próximo sempre entra na lista, mesmo longe (se o filtro não esconde hospitais).
-    if (!escolhidas.some((p) => p.cat === 'hospital')) {
-      const hospital = todas.filter((p) => p.cat === 'hospital').sort((a, b) => a.km - b.km)[0];
-      if (hospital) escolhidas.push({ ...hospital, doBairro: false });
-    }
+    // Regra do usuário: a UPA e o hospital mais próximos sempre entram na lista, mesmo longe (se o filtro não os esconde).
+    for (const cat of ['upa', 'hospital'] as const)
+      if (!escolhidas.some((p) => p.cat === cat)) {
+        const maisPerto = todas.filter((p) => p.cat === cat).sort((a, b) => a.km - b.km)[0];
+        if (maisPerto) escolhidas.push({ ...maisPerto, doBairro: false });
+      }
     return escolhidas.sort(porPrioridade);
   }, [origem, visiveisPorFiltro]);
+  // Distância até a mais perto de cada tipo (para as opções de "O que você procura?").
+  const maisPertoPorTipo = useMemo(() => {
+    const d: Partial<Record<Categoria, number>> = {};
+    if (origem) for (const [, , lat, lon, cat] of base) d[cat] = Math.min(d[cat] ?? Infinity, distanciaKm(origem.lat, origem.lon, lat, lon));
+    return d;
+  }, [origem, base]);
+  // Lugar novo: volta a perguntar (o contorno do bairro só ajusta o centro, não conta como lugar novo).
+  const lugar = origem ? `${origem.origem}|${origem.rotulo}` : '';
+  useEffect(() => setEscolheuTipo(false), [lugar]);
   const hospitalMaisPerto = perto.filter((p) => p.cat === 'hospital').sort((a, b) => a.km - b.km)[0]?.cnes;
 
   // Escolher pela lista também leva o mapa até a unidade (pelo mapa ela já está à vista).
@@ -696,7 +709,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
     const noMunicipio = alvo?.tipo === 'municipio' && municipioId != null ? visiveisPorFiltro.filter((p) => p[5] === municipioId).length : null;
     const filtros = (
       <div className={emPainel ? 'flex flex-wrap gap-1.5' : 'pointer-events-auto -mx-2 flex gap-1.5 overflow-x-auto px-2 py-1.5'} role="group" aria-label="Tipos de unidade no mapa">
-            <button type="button" aria-pressed={tipo === null} onClick={() => setTipo(null)} className={`${chip} ${tipo === null ? 'border-texto bg-texto text-fundo' : 'border-texto bg-superficie text-texto'}`}>
+            <button type="button" aria-pressed={tipo === null} onClick={() => { setTipo(null); setEscolheuTipo(true); }} className={`${chip} ${tipo === null ? 'border-texto bg-texto text-fundo' : 'border-texto bg-superficie text-texto'}`}>
               Todas
             </button>
             {ORDEM_CATEGORIAS.map((c) => (
@@ -704,7 +717,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                 key={c}
                 type="button"
                 aria-pressed={tipo === c}
-                onClick={() => setTipo((t) => (t === c ? null : c))}
+                onClick={() => { setTipo((t) => (t === c ? null : c)); setEscolheuTipo(true); }}
                 className={`${chip} ${tipo === c ? 'border-texto bg-texto text-fundo' : 'border-texto bg-superficie text-texto'}`}
               >
                 <IconeCategoria categoria={c} tamanho={15} />
@@ -717,6 +730,13 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
       <>
           {ficha || carregandoFicha ? (
             <FichaUnidade ficha={ficha} carregando={carregandoFicha} aoFechar={() => setEscolhida(null)} distancia={distanciaFicha} />
+          ) : origem && !escolheuTipo ? (
+            <EscolhaTipo
+              titulo={tituloLista(origem)}
+              maisPerto={maisPertoPorTipo}
+              aoEscolher={(c) => { setTipo(c); setEscolheuTipo(true); setVerTodasPerto(false); }}
+              aoLimpar={() => { setOrigem(null); setVerTodasPerto(false); }}
+            />
           ) : origem && perto.length > 0 ? (
             <section aria-labelledby="titulo-perto">
               <div className="flex items-center justify-between gap-2">
@@ -735,8 +755,14 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
               </div>
               {origem.aproximado && <p className="text-xs text-texto-sec">Posição aproximada: centro do município.</p>}
               {/* Subtítulo em itálico coral (estilo .sobretitulo): diz a regra da ordem sem alongar o título. */}
-              <p className="text-xs italic text-coral baixa:text-[11px]">
-                {origem.origem === 'bairro' ? (quantosNoBairro > 0 ? `${quantosNoBairro} no bairro · ` : 'Nenhuma no bairro · ') : ''}UPA e clínica da família primeiro
+              <p className="flex items-center gap-1 text-xs italic text-coral baixa:text-[11px]">
+                <span className="min-w-0 truncate">
+                  {origem.origem === 'bairro' ? (quantosNoBairro > 0 ? `${quantosNoBairro} no bairro · ` : 'Nenhuma no bairro · ') : ''}
+                  {tipo ? CATEGORIAS[tipo].nomeCurto : 'UPA e clínica da família primeiro'}
+                </span>
+                <button type="button" onClick={() => setEscolheuTipo(false)} className="-my-3 shrink-0 px-1 py-3 font-bold not-italic text-azul-texto underline">
+                  trocar
+                </button>
               </p>
               <ol className={verTodasPerto ? (emPainel ? 'max-h-[42vh] overflow-auto' : 'max-h-[40vh] overflow-auto') : ''}>
                 {pertoVisiveis.map((p) => (
