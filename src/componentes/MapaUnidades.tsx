@@ -575,8 +575,15 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
       .sort((a, b) => Number(b.doBairro) - Number(a.doBairro) || a.km - b.km);
     const doBairro = todas.filter((p) => p.doBairro).length;
     // Escolhe pela distância (as do bairro e as mais perto) e mostra pela prioridade: UPA, clínica da família, hospital...
-    return todas.slice(0, Math.max(8, doBairro + 3)).sort(porPrioridade);
+    const escolhidas = todas.slice(0, Math.max(8, doBairro + 3));
+    // Regra do usuário: o hospital mais próximo sempre entra na lista, mesmo longe (se o filtro não esconde hospitais).
+    if (!escolhidas.some((p) => p.cat === 'hospital')) {
+      const hospital = todas.filter((p) => p.cat === 'hospital').sort((a, b) => a.km - b.km)[0];
+      if (hospital) escolhidas.push({ ...hospital, doBairro: false });
+    }
+    return escolhidas.sort(porPrioridade);
   }, [origem, visiveisPorFiltro]);
+  const hospitalMaisPerto = perto.filter((p) => p.cat === 'hospital').sort((a, b) => a.km - b.km)[0]?.cnes;
 
   // Escolher pela lista também leva o mapa até a unidade (pelo mapa ela já está à vista).
   const escolher = (cnes: string, voar = false) => {
@@ -632,7 +639,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                     <IconeCategoria categoria={p.cat} tamanho={18} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{p.nome}</span>
-                      <span className="text-xs text-texto-sec">{CATEGORIAS[p.cat].nomeCurto}{origem.origem === 'bairro' && (p.doBairro ? ' · no bairro' : ' · perto')}</span>
+                      <span className="text-xs text-texto-sec">{CATEGORIAS[p.cat].nomeCurto}{p.cnes === hospitalMaisPerto ? ' · o mais perto' : origem.origem === 'bairro' && (p.doBairro ? ' · no bairro' : ' · perto')}</span>
                     </span>
                     <span className="shrink-0 font-titulo text-base tabular-nums">{formatarDistancia(p.km)}</span>
                   </button>
@@ -683,7 +690,8 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
     // Pílula de 34 px de altura; o ::before invisível estende a área de toque para 44 px.
     const chip = "relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-2.5 text-[13px] font-semibold shadow-[1px_2px_0_rgb(20_40_58/0.2)] before:absolute before:-inset-y-[5px] before:inset-x-0 before:content-[''] baixa:h-[30px] baixa:gap-1 baixa:px-2 baixa:text-[12.5px] baixa:before:-inset-y-[7px]";
     const curta = emPainel ? 6 : telaBaixa ? 2 : 3;
-    const pertoVisiveis = verTodasPerto ? perto : perto.slice(0, curta);
+    // Mesmo com a lista fechada, o hospital mais perto aparece (regra do usuário).
+    const pertoVisiveis = verTodasPerto ? perto : [...perto.slice(0, curta), ...perto.slice(curta).filter((p) => p.cnes === hospitalMaisPerto)];
     const quantosNoBairro = perto.filter((p) => p.doBairro).length;
     const noMunicipio = alvo?.tipo === 'municipio' && municipioId != null ? visiveisPorFiltro.filter((p) => p[5] === municipioId).length : null;
     const filtros = (
@@ -716,7 +724,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                   {tituloLista(origem)}
                 </h3>
                 {/* Tela baixa: "ver todas" sobe para o título (sem linha extra embaixo). */}
-                {telaBaixa && perto.length > curta && (
+                {telaBaixa && (verTodasPerto || perto.length > pertoVisiveis.length) && (
                   <button type="button" onClick={() => setVerTodasPerto((v) => !v)} className="-my-1 ml-auto min-h-11 shrink-0 px-1 text-[13px] font-bold text-azul-texto">
                     {verTodasPerto ? 'Menos' : `Ver todas (${perto.length})`}
                   </button>
@@ -739,7 +747,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                         <span className="block truncate text-sm font-semibold">{p.nome}</span>
                         <span className="block text-xs text-texto-sec">
                           {CATEGORIAS[p.cat].nomeCurto}
-                          {origem.origem === 'bairro' && (p.doBairro ? ' · no bairro' : ' · perto')}
+                          {p.cnes === hospitalMaisPerto ? ' · o mais perto' : origem.origem === 'bairro' && (p.doBairro ? ' · no bairro' : ' · perto')}
                         </span>
                       </span>
                       <span className="shrink-0 font-titulo tabular-nums">{formatarDistancia(p.km)}</span>
@@ -747,9 +755,9 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                   </li>
                 ))}
               </ol>
-              {perto.length > curta && !telaBaixa && (
+              {(verTodasPerto || perto.length > pertoVisiveis.length) && !telaBaixa && (
                 <button type="button" onClick={() => setVerTodasPerto((v) => !v)} className="min-h-11 w-full text-sm font-bold text-azul-texto">
-                  {verTodasPerto ? 'Ver menos' : `Ver mais ${perto.length - curta}`}
+                  {verTodasPerto ? 'Ver menos' : `Ver mais ${perto.length - pertoVisiveis.length}`}
                 </button>
               )}
             </section>

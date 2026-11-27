@@ -175,3 +175,4 @@ Cada pedido feito ao Claude Code (na web) e o que precisou ser corrigido no cami
 - 27/11/2026: lista do bairro na tela baixa "não respirava". Agora mostra 2 linhas, "Ver todas (N)" sobe para o título, a dica fica curta ("6 no bairro, depois as de perto."); o mapa fica com cerca de 2/3 da tela (`useTelaBaixa`).
 - 27/11/2026: regra nova do usuário: nas listas, UPA primeiro, depois clínica da família/UBS, hospital, maternidade, policlínica e CAPS (dentro do bairro e das de perto), em todas as buscas (`src/util/prioridade.ts`, registrada no CLAUDE.md).
 - 27/11/2026: títulos da lista mais curtos ("Taquara e arredores", "Perto de você", "Perto de <CEP>") com subtítulo em itálico coral que diz a ordem ("6 no bairro · UPA e clínica da família primeiro").
+- 27/11/2026: regra do usuário: o hospital mais perto sempre aparece na lista (mesmo longe e com a lista fechada), marcado "· o mais perto".
