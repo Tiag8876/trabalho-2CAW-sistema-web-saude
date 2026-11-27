@@ -492,6 +492,11 @@ type Props = {
 export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabecalho }: Props) {
   const temaEscuro = useTemaAtual() === 'escuro';
   const [verTodasPerto, setVerTodasPerto] = useState(false);
+  // Puxar a folha (celular): quanto o dedo andou na vertical; negativo = para cima. null = sem arrasto.
+  const [arrasto, setArrasto] = useState<number | null>(null);
+  const inicioArrasto = useRef<number | null>(null);
+  const arrastou = useRef(false);
+  const listaRef = useRef<HTMLOListElement>(null);
   const [resp, setResp] = useState<RespostaMapa | null>(null);
   const [erro, setErro] = useState(false);
   // Filtro de escolha direta: null = todas; tocar num tipo mostra só ele (tocar de novo volta para todas).
@@ -714,7 +719,48 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
     const chip = "relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-2.5 text-[13px] font-semibold shadow-[1px_2px_0_rgb(20_40_58/0.2)] before:absolute before:-inset-y-[5px] before:inset-x-0 before:content-[''] baixa:h-[30px] baixa:gap-1 baixa:px-2 baixa:text-[12.5px] baixa:before:-inset-y-[7px]";
     const curta = emPainel ? 6 : telaBaixa ? 2 : 3;
     // Mesmo com a lista fechada, o hospital mais perto aparece (regra do usuário).
-    const pertoVisiveis = verTodasPerto ? perto : [...perto.slice(0, curta), ...perto.slice(curta).filter((p) => p.cnes === hospitalMaisPerto)];
+    const primeiras = [...perto.slice(0, curta), ...perto.slice(curta).filter((p) => p.cnes === hospitalMaisPerto)];
+    const pertoVisiveis = verTodasPerto ? perto : primeiras;
+    // No celular a lista inteira fica montada, na mesma ordem, e a folha só "abre" (altura): assim dá para puxar como uma etiqueta.
+    const ordemLista = [...primeiras, ...perto.filter((p) => !primeiras.includes(p))];
+    const LINHA = 45; // altura de uma linha da lista (44 px de toque + a borda tracejada)
+    const fechadaPx = primeiras.length * LINHA;
+    const abertaPx = Math.max(fechadaPx, Math.min(ordemLista.length * LINHA, Math.round((typeof window !== 'undefined' ? window.innerHeight : 700) * 0.5)));
+    const podePuxar = !emPainel && !ficha && !carregandoFicha && !!origem && escolheuTipo && ordemLista.length > primeiras.length;
+    const alturaLista = arrasto != null ? Math.min(abertaPx, Math.max(fechadaPx, (verTodasPerto ? abertaPx : fechadaPx) - arrasto)) : verTodasPerto ? abertaPx : fechadaPx;
+    const puxar = {
+      onPointerDown: (e: React.PointerEvent) => {
+        // Com a lista aberta e rolada, arrastar dentro dela rola a lista (não fecha a folha).
+        if (verTodasPerto && listaRef.current && listaRef.current.scrollTop > 0 && listaRef.current.contains(e.target as Node)) return;
+        inicioArrasto.current = e.clientY;
+        arrastou.current = false;
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (inicioArrasto.current == null) return;
+        const dy = e.clientY - inicioArrasto.current;
+        if (Math.abs(dy) > 6) {
+          arrastou.current = true;
+          setArrasto(dy);
+        }
+      },
+      onPointerUp: () => {
+        if (arrasto != null) setVerTodasPerto(arrasto < -30 ? true : arrasto > 30 ? false : verTodasPerto);
+        setArrasto(null);
+        inicioArrasto.current = null;
+      },
+      onPointerCancel: () => {
+        setArrasto(null);
+        inicioArrasto.current = null;
+      },
+      // Depois de um arrasto, o "toque" que o navegador dispara não abre a unidade que estava sob o dedo.
+      onClickCapture: (e: React.MouseEvent) => {
+        if (arrastou.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          arrastou.current = false;
+        }
+      },
+    };
     const quantosNoBairro = perto.filter((p) => p.doBairro).length;
     const noMunicipio = alvo?.tipo === 'municipio' && municipioId != null ? visiveisPorFiltro.filter((p) => p[5] === municipioId).length : null;
     const filtros = (
@@ -749,7 +795,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
             />
           ) : origem && perto.length > 0 ? (
             <section aria-labelledby="titulo-perto">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex touch-none items-center justify-between gap-2">
                 <h3 id="titulo-perto" className="min-w-0 truncate font-titulo text-base baixa:text-[15px]">
                   {tituloLista(origem)}
                 </h3>
@@ -774,8 +820,12 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
                   trocar
                 </button>
               </p>
-              <ol className={verTodasPerto ? (emPainel ? 'max-h-[42vh] overflow-auto' : 'max-h-[40vh] overflow-auto') : ''}>
-                {pertoVisiveis.map((p) => (
+              <ol
+                ref={listaRef}
+                className={emPainel ? (verTodasPerto ? 'max-h-[42vh] overflow-auto' : '') : `${verTodasPerto ? 'overflow-auto' : 'overflow-hidden'} ${arrasto == null ? 'transition-[max-height] duration-300 ease-out motion-reduce:transition-none' : ''}`}
+                style={emPainel ? undefined : { maxHeight: alturaLista, touchAction: verTodasPerto ? 'pan-y' : 'none' }}
+              >
+                {(emPainel ? pertoVisiveis : ordemLista).map((p) => (
                   <li key={p.cnes}>
                     <button type="button" onClick={() => escolher(p.cnes, true)} className="flex min-h-11 w-full items-center gap-2 border-t border-dashed border-borda py-1 text-left">
                       <IconeCategoria categoria={p.cat} tamanho={18} />
@@ -874,8 +924,9 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
         </div>
 
         {/* Folha de baixo: convite, as mais próximas ou a ficha da unidade. */}
-        <div className={CLASSE_FOLHA}>
-          <span className="mx-auto mb-1.5 block h-1 w-10 rounded-pilula bg-borda" aria-hidden="true" />
+        <div className={CLASSE_FOLHA} {...(podePuxar ? puxar : {})} style={podePuxar ? { touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' } : undefined} onDragStart={podePuxar ? (e) => e.preventDefault() : undefined}>
+          {/* Alça: puxar para cima abre a lista inteira; para baixo, fecha. O botão "Ver todas" faz o mesmo para quem não arrasta. */}
+          <span className={`mx-auto mb-1.5 block h-1 w-10 rounded-pilula ${podePuxar ? 'bg-texto-sec' : 'bg-borda'}`} aria-hidden="true" />
            {conteudo}
         </div>
       </div>
