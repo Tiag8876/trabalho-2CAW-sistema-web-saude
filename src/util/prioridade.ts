@@ -9,12 +9,11 @@ type Item = { cat: Categoria; km: number; doBairro?: boolean; nivel?: number; su
 
 /** Ordena uma lista já escolhida: quem é do bairro primeiro; dentro de cada grupo, pela prioridade do tipo, geral antes de especializado e depois a distância. */
 export function porPrioridade<T extends Item>(a: T, b: T): number {
-  // Dentro do tipo: quem atende o público pelo SUS antes; depois o geral 24 h (Cardoso Fontes, Lourenço Jorge),
-  // o geral e por fim o especializado (psiquiátrico, dermatologia); empate, a mais perto.
+  // Hospital: o geral 24 h (Cardoso Fontes, Lourenço Jorge), depois o geral e por fim o especializado (psiquiátrico, dermatologia);
+  // empate, a mais perto. (O campo de SUS do CNES não serve para ordenar: marca "não" em muitos CAPS e UBS municipais.)
   return (
     Number(!!b.doBairro) - Number(!!a.doBairro) ||
     PRIORIDADE[a.cat] - PRIORIDADE[b.cat] ||
-    Number(a.sus === false) - Number(b.sus === false) ||
     (a.cat === 'hospital' ? (a.nivel ?? 1) - (b.nivel ?? 1) : 0) ||
     a.km - b.km
   );

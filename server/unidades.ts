@@ -13,8 +13,10 @@ export const CAMPOS_PONTO = ['cnes', 'nome', 'lat', 'lon', 'categoria', 'municip
 /** bairro: o texto do cadastro do CNES já normalizado (nomeBusca), para a lista do bairro mostrar primeiro quem é do bairro. */
 /** nivel: 0 = geral com atendimento 24 horas, 1 = geral, 2 = especializado (psiquiátrico, dermatologia...). Ordena os hospitais. */
 export type PontoMapa = [string, string, number, number, string, number, 0 | 1, string, 0 | 1 | 2];
-export function nivelDoTipo(tipoId: number | null, descricaoTipo: string, turno: string | null): 0 | 1 | 2 {
-  if (tipoId === 7 || tipoId === 21 || /ESPECIALIZADO/.test(descricaoTipo)) return 2;
+// Hospital "geral" no CNES que pelo nome é de uma especialidade só (dermatologia, infectologia, retaguarda...).
+const ESPECIALIDADE = /(dermatolog|psiquiatr|saude mental|oncolog|cancer|\binca\b|ortoped|cardiolog|oftalm|infectolog|reabilit|hansen|tisiolog|tuberculos|paliativ|transplant|geriatr|retaguarda|longa permanencia|clinica de repouso|sanatorio)/;
+export function nivelDoTipo(tipoId: number | null, descricaoTipo: string, turno: string | null, nome = ''): 0 | 1 | 2 {
+  if (tipoId === 7 || tipoId === 21 || /ESPECIALIZADO/.test(descricaoTipo) || ESPECIALIDADE.test(nomeBusca(nome))) return 2;
   return /24 HORAS/.test(turno ?? '') ? 0 : 1;
 }
 
@@ -27,7 +29,7 @@ export async function obterPontosMapa(incluirTeste: boolean): Promise<PontoMapa[
      order by u.cnes`,
     [incluirTeste],
   );
-  return linhas.map((l) => [l.cnes, l.nome, l.lat, l.lon, l.categoria, l.municipio_id, l.atende_sus ? 1 : 0, nomeBusca(l.bairro ?? ''), nivelDoTipo(l.tipo_id, '', l.turno)]);
+  return linhas.map((l) => [l.cnes, l.nome, l.lat, l.lon, l.categoria, l.municipio_id, l.atende_sus ? 1 : 0, nomeBusca(l.bairro ?? ''), nivelDoTipo(l.tipo_id, '', l.turno, l.nome)]);
 }
 
 export type FichaUnidade = {

@@ -98,10 +98,20 @@ function iconePin(cat: Categoria, destaque = false): L.DivIcon {
 // Texto do CNES é todo em maiúsculas: deixa legível ("RUA DAS FLORES" -> "Rua das Flores").
 const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'em', 'na', 'no']);
 /** Título curto da lista: "Taquara e arredores", "Perto de você", "Perto de 24358-080". */
-/** Rótulo do tipo na lista: separa hospital geral de especializado. */
-function nomeDoTipo(p: { cat: Categoria; nivel?: number; sus?: boolean }): string {
-  if (p.cat !== 'hospital') return CATEGORIAS[p.cat].nomeCurto;
-  return `${p.nivel === 2 ? 'Hospital especializado' : p.nivel === 0 ? 'Hospital geral 24 h' : 'Hospital geral'}${p.sus === false ? ' (sem SUS ambulatorial)' : ''}`;
+/** A categoria "UBS" junta clínica da família, centro de saúde e posto: o nome cadastrado diz qual é. */
+function tipoDeUbs(nome: string): string {
+  const n = ` ${nomeBusca(nome)} `;
+  if (/ (cf|clinica da familia|esf|usf|ubsf|psf|saude da familia|estrategia) /.test(n)) return 'Clínica da família';
+  if (/ (cms|centro municipal de saude|centro de saude|csm) /.test(n)) return 'Centro de saúde';
+  if (/ (posto|subposto) /.test(n)) return 'Posto de saúde';
+  return 'UBS';
+}
+
+/** Rótulo do tipo na lista: separa hospital geral de especializado e os tipos de UBS. */
+function nomeDoTipo(p: { cat: Categoria; nome: string; nivel?: number }): string {
+  if (p.cat === 'hospital') return p.nivel === 2 ? 'Hospital especializado' : p.nivel === 0 ? 'Hospital geral 24 h' : 'Hospital geral';
+  if (p.cat === 'ubs') return tipoDeUbs(p.nome);
+  return CATEGORIAS[p.cat].nomeCurto;
 }
 
 function tituloLista(o: { origem: string; rotulo: string }): string {
@@ -596,7 +606,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
       : todas.slice(0, Math.max(12, doBairro + 5));
     // Regra do usuário: a UPA e o hospital geral 24 h mais perto sempre entram na lista, mesmo longe (se o filtro não os esconde).
     // Em "Ver tudo" entram as 2 UPAs e os 3 hospitais gerais 24 h mais perto (os grandes hospitais da região, mesmo em bairros vizinhos).
-    for (const [cat, quantos, vale] of [['upa', 2, () => true], ['hospital', 3, (p: { nivel: number; sus: boolean }) => p.nivel === 0 && p.sus]] as const)
+    for (const [cat, quantos, vale] of [['upa', 2, () => true], ['hospital', 3, (p: { nivel: number }) => p.nivel === 0]] as const)
       for (const p of todas.filter((x) => x.cat === cat && vale(x)).sort((a, b) => a.km - b.km).slice(0, tipo ? 1 : quantos))
         if (!escolhidas.some((e) => e.cnes === p.cnes)) escolhidas.push({ ...p, doBairro: false });
     return escolhidas.sort(porPrioridade);
@@ -605,13 +615,13 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
   const maisPertoPorTipo = useMemo(() => {
     const d: Partial<Record<Categoria, number>> = {};
     // Hospital: conta o geral 24 h mais perto que atende pelo SUS (o especializado não serve como "hospital mais perto").
-    if (origem) for (const [, , lat, lon, cat, , sus, , nivel] of base) if (!(cat === 'hospital' && (nivel !== 0 || sus === 0))) d[cat] = Math.min(d[cat] ?? Infinity, distanciaKm(origem.lat, origem.lon, lat, lon));
+    if (origem) for (const [, , lat, lon, cat, , , , nivel] of base) if (!(cat === 'hospital' && nivel !== 0)) d[cat] = Math.min(d[cat] ?? Infinity, distanciaKm(origem.lat, origem.lon, lat, lon));
     return d;
   }, [origem, base]);
   // Lugar novo: volta a perguntar (o contorno do bairro só ajusta o centro, não conta como lugar novo).
   const lugar = origem ? `${origem.origem}|${origem.rotulo}` : '';
   useEffect(() => setEscolheuTipo(false), [lugar]);
-  const hospitalMaisPerto = perto.filter((p) => p.cat === 'hospital' && p.nivel === 0 && p.sus).sort((a, b) => a.km - b.km)[0]?.cnes;
+  const hospitalMaisPerto = perto.filter((p) => p.cat === 'hospital' && p.nivel === 0).sort((a, b) => a.km - b.km)[0]?.cnes;
 
   // Escolher pela lista também leva o mapa até a unidade (pelo mapa ela já está à vista).
   const escolher = (cnes: string, voar = false) => {
