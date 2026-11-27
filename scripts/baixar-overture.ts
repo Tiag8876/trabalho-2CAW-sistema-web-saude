@@ -17,12 +17,12 @@ await c.run(`SET s3_region='us-west-2'`);
 
 const r = await c.runAndReadAll(`
   select names.primary nome, basic_category cat, round(confidence, 3) conf,
-         round(st_y(geometry), 7) lat, round(st_x(geometry), 7) lon, addresses[1].freeform rua, addresses[1].locality cidade
+         round(st_y(geometry), 7) lat, round(st_x(geometry), 7) lon, addresses[1].freeform rua, addresses[1].locality cidade, addresses[1].postcode cep
   from read_parquet('s3://overturemaps-us-west-2/release/${RELEASE}/theme=places/type=place/*')
   where bbox.xmin between -44.95 and -40.90 and bbox.ymin between -23.40 and -20.70
     and array_to_string(taxonomy.hierarchy, '>') like 'health_care%'
     and not regexp_matches(array_to_string(taxonomy.hierarchy, '>'), 'dental|vision|veterin')
   order by lat, lon`);
-const linhas = r.getRowObjects().map((o) => [o.nome, o.cat, o.conf, o.lat, o.lon, o.rua, o.cidade]);
-writeFileSync(ARQUIVO, JSON.stringify({ fonte: 'Overture Maps Places', release: RELEASE, colunas: ['nome', 'categoria', 'confianca', 'lat', 'lon', 'endereco', 'cidade'], linhas }));
+const linhas = r.getRowObjects().map((o) => [o.nome, o.cat, o.conf, o.lat, o.lon, o.rua, o.cidade, o.cep]);
+writeFileSync(ARQUIVO, JSON.stringify({ fonte: 'Overture Maps Places', release: RELEASE, colunas: ['nome', 'categoria', 'confianca', 'lat', 'lon', 'endereco', 'cidade', 'cep'], linhas }));
 console.log(`${linhas.length} estabelecimentos de saúde do RJ gravados em ${ARQUIVO} (release ${RELEASE})`);

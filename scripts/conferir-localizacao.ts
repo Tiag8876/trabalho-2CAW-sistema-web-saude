@@ -13,7 +13,7 @@ const pool = obterPool();
 // Rodar de novo começa do zero: devolve ao ponto do CNES tudo o que uma conferência anterior moveu.
 if (!simular)
   await pool.query(
-    `update unidades set lat = lat_cnes, lon = lon_cnes, tem_localizacao = lat_cnes is not null, localizacao_origem = 'cnes', lat_cnes = null, lon_cnes = null
+    `update unidades set lat = lat_cnes, lon = lon_cnes, tem_localizacao = lat_cnes is not null, localizacao_origem = 'cnes', lat_cnes = null, lon_cnes = null, rua_mapa = null, cep_mapa = null
      where localizacao_origem <> 'cnes' and is_teste = false`,
   );
 
@@ -82,6 +82,12 @@ for (const u of unidades) {
 }
 cache.salvar();
 
+// O endereço que acompanha o lugar escolhido na Overture (o do CNES às vezes está errado mesmo com o pin certo).
+function enderecoDoPin(m: { lat: number; lon: number; origem: string }): [string | null, string | null] {
+  const e = m.origem === 'overture' ? overture.enderecoEm(m.lat, m.lon) : null;
+  return e?.rua && /[a-z]/i.test(e.rua) ? [e.rua.trim(), e.cep && e.cep.length === 8 ? e.cep : null] : [null, null];
+}
+
 // 3) Gravar numa transação.
 if (!simular) {
   const cliente = await pool.connect();
@@ -89,8 +95,8 @@ if (!simular) {
     await cliente.query('begin');
     for (const m of mover)
       await cliente.query(
-        `update unidades set lat_cnes = lat, lon_cnes = lon, lat = $2, lon = $3, tem_localizacao = true, localizacao_origem = $4 where id = $1`,
-        [m.u.id, m.lat, m.lon, m.origem],
+        `update unidades set lat_cnes = lat, lon_cnes = lon, lat = $2, lon = $3, tem_localizacao = true, localizacao_origem = $4, rua_mapa = $5, cep_mapa = $6 where id = $1`,
+        [m.u.id, m.lat, m.lon, m.origem, ...enderecoDoPin(m)],
       );
     await cliente.query('commit');
   } catch (e) {
