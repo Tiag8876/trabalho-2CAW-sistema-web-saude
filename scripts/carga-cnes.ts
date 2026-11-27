@@ -18,6 +18,8 @@ import {
   ehMaternidade,
   flag,
   naturezaPublica,
+  acessoRestrito,
+  foraDoMapa,
   nomeBusca,
   nomeProprio,
   textoOuNulo,
@@ -72,6 +74,7 @@ let doRj = 0;
 let semCoordenadas = 0;
 let semMunicipio = 0;
 let foraDoSus = 0;
+let restritas = 0;
 
 // 3) Ler e filtrar linha a linha.
 const parser = (await abrirCsv()).pipe(parse({ delimiter: ';', columns: true, relax_quotes: true, relax_column_count: true }));
@@ -88,6 +91,11 @@ for await (const r of parser as AsyncIterable<Record<string, string>>) {
   const atendeSus = (r.CO_AMBULATORIAL_SUS ?? '').trim() === 'SIM';
   if (!publica && !atendeSus) {
     foraDoSus++;
+    continue;
+  }
+  // Pública, mas de acesso fechado (militares, polícia, bombeiros, presídios): não é porta do SUS para o cidadão.
+  if (acessoRestrito(r.NO_FANTASIA ?? '') || foraDoMapa(r.NO_FANTASIA ?? '')) {
+    restritas++;
     continue;
   }
   const municipioId = muni7.get((r.CO_IBGE ?? '').trim());
@@ -181,5 +189,5 @@ try {
 
 console.log(
   `CNES: ${lidas} linhas lidas, ${doRj} do RJ, ${linhas.length} unidades gravadas, ` +
-    `${foraDoSus} privadas sem SUS descartadas, ${semCoordenadas} sem localização no mapa, ${semMunicipio} sem município. Arquivo de ${modificadoEm?.toISOString() ?? '?'}`,
+    `${foraDoSus} privadas sem SUS descartadas, ${restritas} de acesso fechado (militares, polícia, presídios) ou que não atendem o público descartadas, ${semCoordenadas} sem localização no mapa, ${semMunicipio} sem município. Arquivo de ${modificadoEm?.toISOString() ?? '?'}`,
 );

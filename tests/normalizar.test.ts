@@ -79,3 +79,19 @@ describe('outras regras', () => {
     expect(textoOuNulo(' Rua  A ')).toBe('Rua A');
   });
 });
+
+import { acessoRestrito, foraDoMapa } from '../scripts/lib/normalizar.js';
+describe('unidades que não são porta do SUS para o cidadão', () => {
+  it('acesso fechado: militares, polícia, bombeiros e presídios', () => {
+    for (const n of ['Hospital Central do Exercito', 'Hospital Naval Marcilio Dias', 'Policlinica do Cbmerj', 'Hospital da Policia Militar de Niteroi', 'Seppen Cgsp RJ Sanatorio Penal', 'Presidio Carlos Tinoco da Fonseca', 'Hospital de Aeronáutica dos Afonsos', 'Hospital Geral do Rio de Janeiro'])
+      expect(acessoRestrito(n)).toBe(true);
+  });
+  it('não pega unidade comum do SUS', () => {
+    for (const n of ['Hospital Federal Cardoso Fontes', 'SMS CF Azaury Alencastro Junior Ap 40', 'Ses RJ UPA 24h Jacarepagua', 'Hospital Municipal Salgado Filho', 'CAPS AD Maise de Lima'])
+      expect(acessoRestrito(n)).toBe(false);
+    expect(foraDoMapa('Sala Lilas Arte Viva Mangaratiba')).toBe(true);
+    expect(foraDoMapa('UPA Mangaratiba')).toBe(false);
+    for (const n of ['Vigilancia em Saude', 'Subsecretaria de Atencao Basica', 'Nasf 2', 'Farmacia Judicial Municipal', 'Laboratorio de Anatomia Patologica Wafa Ltda']) expect(foraDoMapa(n)).toBe(true);
+    for (const n of ['ESF Sede', 'Associacao Santo Antonio dos Pobres de Itaperuna', 'Centro de Saude de Duas Barras']) expect(foraDoMapa(n)).toBe(false);
+  });
+});

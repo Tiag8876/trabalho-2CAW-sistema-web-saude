@@ -80,3 +80,20 @@ export function textoOuNulo(v: string | undefined): string | null {
   const t = (v ?? '').replace(/�/g, '').trim().replace(/\s+/g, ' ');
   return t ? t : null;
 }
+
+/** Unidade de acesso fechado: só atende militares, policiais, bombeiros ou pessoas presas. É pública, mas não é porta do SUS
+ *  para o cidadão (o CNES marca muitas como públicas). Regra pelo nome, porque o arquivo não tem um campo para isso. */
+const ACESSO_RESTRITO = /\b(exercito|militar|militares|naval|marinha|aeronautica|cbmerj|bombeiros?|policia|pmerj|seppen|seap|presidio|penitenciari[ao]|penal|custodia|cadeia|batalhao|quartel|brigada|fuzileiros)\b/;
+// Unidades militares cujo nome não diz isso (HGeRJ é o hospital do Exército em Deodoro).
+const RESTRITOS_PELO_NOME = new Set(['hospital geral do rio de janeiro']);
+export function acessoRestrito(nome: string): boolean {
+  const n = nomeBusca(nome);
+  return ACESSO_RESTRITO.test(n) || RESTRITOS_PELO_NOME.has(n);
+}
+
+/** Cadastros que não são porta de atendimento: tipo trocado no CNES ("Sala Lilás" como pronto atendimento) e setores administrativos cadastrados como UBS. */
+export function foraDoMapa(nome: string): boolean {
+  const n = nomeBusca(nome);
+  // Setores da secretaria (vigilância, coordenação, farmácia, NASF, laboratório...) cadastrados como UBS: não atendem quem chega.
+  return /\bsala lilas\b/.test(n) || /^(subsecretaria|secretaria|coordenacao|nasf|farmacia|vigilancia|unidade de vigilancia|centro de vigilancia|departamento de vigilancia|gerencia|gan gerencia|nucleo de gerenciamento|laboratorio|centro de convivencia|associacao dos aposentados)\b/.test(n);
+}
