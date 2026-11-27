@@ -2,7 +2,7 @@
 // fixa com o SAMU 192. Assim nenhuma tela esquece os avisos obrigatórios do enunciado.
 // Tudo em papel claro; o cabeçalho fica preso no topo ao rolar e traz o SAMU 192 sempre à mão.
 import type { ReactNode } from 'react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { Logo } from './Logo';
 import { AvisoOffline, AvisoTeste } from './Avisos';
 import { useFontes } from '../dominio/fontes';
@@ -107,6 +107,7 @@ function Rodape() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
+  const [rota] = useLocation();
   const f = useFontes();
   return (
     <div className="flex min-h-dvh flex-col">
@@ -117,7 +118,8 @@ export function Layout({ children }: { children: ReactNode }) {
       >
         Pular para o conteúdo
       </a>
-      <header className="sticky top-0 z-40 border-b border-borda bg-fundo/95 backdrop-blur">
+      {/* No celular de tela baixa, na tela do mapa, o cabeçalho sai: o logo vai para o lado da busca e o tema fica nas outras páginas. */}
+      <header className={`sticky top-0 z-40 border-b border-borda bg-fundo/95 backdrop-blur ${rota === '/' ? 'baixa:hidden' : ''}`}>
         {/* No celular o selo não ocupa o topo (o mapa precisa do espaço): ele aparece no rodapé da página. */}
         <p className="hidden border-b border-dashed border-borda bg-superficie-2 px-3 py-1 text-center text-xs text-texto-sec sm:block">
           Projeto acadêmico. Não é um serviço oficial do SUS ou do Ministério da Saúde.
@@ -157,7 +159,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <Rodape />
       {/* Faixa fixa obrigatória: aviso e SAMU 192 sempre à vista. */}
       <aside aria-label="Aviso de emergência" data-faixa-fixa className="fixed inset-x-0 bottom-0 z-40 border-t border-borda bg-fundo/95 backdrop-blur">
-        <p className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-1.5 px-2 py-1 text-center text-[10.5px] leading-tight text-texto-sec sm:gap-x-2 sm:py-1.5 sm:text-sm">
+        <p className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-1.5 px-2 py-1 text-center text-[10.5px] leading-tight baixa:py-0.5 baixa:text-[10px] text-texto-sec sm:gap-x-2 sm:py-1.5 sm:text-sm">
           <span>Informativo. Não substitui atendimento de saúde.</span>{' '}
           <span>
             Emergência:{' '}

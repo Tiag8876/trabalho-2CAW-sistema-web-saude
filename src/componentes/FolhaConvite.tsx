@@ -13,7 +13,7 @@ export function FolhaConvite({
     <div>
       {/* Título e dica num bloco só de texto (é o primeiro conteúdo grande que o navegador pinta). */}
       <p className="text-[13px] leading-snug text-texto-sec">
-        <strong className="block font-titulo text-base font-medium leading-snug text-texto">{titulo}</strong>
+        <strong className="block font-titulo text-base font-medium leading-snug text-texto baixa:text-[15px]">{titulo}</strong>
         {texto}
       </p>
       <button
@@ -34,4 +34,4 @@ export function FolhaConvite({
 
 /** Moldura da folha (cantos de cima arredondados, borda de tinta e a "alça"). */
 export const CLASSE_FOLHA =
-  'absolute inset-x-0 bottom-0 z-[700] rounded-t-[18px] border-x-[1.5px] border-t-[1.5px] border-texto bg-superficie px-3 pb-2 pt-1.5 shadow-[0_-4px_16px_rgb(20_40_58/0.12)]';
+  'absolute inset-x-0 bottom-0 z-[700] rounded-t-[18px] border-x-[1.5px] border-t-[1.5px] border-texto bg-superficie px-3 pb-2 pt-1.5 shadow-[0_-4px_16px_rgb(20_40_58/0.12)] baixa:pb-1 baixa:pt-1';

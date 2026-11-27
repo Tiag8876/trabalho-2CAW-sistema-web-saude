@@ -7,6 +7,12 @@
 
 /* Variante "escuro:" do Tailwind, ligada ao atributo data-tema (o script em index.html escolhe o tema antes de pintar). */
 @custom-variant escuro (&:where([data-tema='escuro'], [data-tema='escuro'] *));
+/* Celular de tela baixa (iPhone com a barra do Safari, iPhone SE, Androids pequenos): versão mais enxuta da tela do mapa. */
+@custom-variant baixa {
+  @media (max-width: 1023px) and (max-height: 760px) {
+    @slot;
+  }
+}
 
 :root {
   color-scheme: light;

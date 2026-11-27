@@ -129,7 +129,7 @@ export function BuscaMunicipio({ aoEscolher, aoEscolherBairro, aoBuscarCep, rotu
           aria-autocomplete="list"
           aria-activedescendant={mostrarLista ? `${id}-op-${ativo}` : undefined}
           autoComplete="off"
-          placeholder={compacta ? 'Município, bairro ou CEP' : 'Ex.: Niterói, Taquara ou 24358-080'}
+          placeholder={compacta ? 'Cidade, bairro ou CEP' : 'Ex.: Niterói, Taquara ou 24358-080'}
           value={texto}
           onFocus={() => {
             preparar();

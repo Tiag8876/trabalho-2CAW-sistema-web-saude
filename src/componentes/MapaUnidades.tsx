@@ -24,6 +24,8 @@ import { distanciaKm, formatarDistancia } from '../util/distancia';
 import { linkComoChegar } from '../util/rota';
 import { formatarData } from '../util/datas';
 import { IconeCategoria } from './IconeCategoria';
+import { Link } from 'wouter';
+import { Logo } from './Logo';
 import { Carregando } from './Carregando';
 import { Norte } from './Norte';
 
@@ -670,7 +672,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
   // ---------- Celular: o mapa é a tela (busca e filtros no topo, folha de baixo com o conteúdo) ----------
   if (emApp) {
     // Pílula de 34 px de altura; o ::before invisível estende a área de toque para 44 px.
-    const chip = "relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-2.5 text-[13px] font-semibold shadow-[1px_2px_0_rgb(20_40_58/0.2)] before:absolute before:-inset-y-[5px] before:inset-x-0 before:content-['']";
+    const chip = "relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-pilula border-[1.5px] px-2.5 text-[13px] font-semibold shadow-[1px_2px_0_rgb(20_40_58/0.2)] before:absolute before:-inset-y-[5px] before:inset-x-0 before:content-[''] baixa:h-[30px] baixa:gap-1 baixa:px-2 baixa:text-[12.5px] baixa:before:-inset-y-[7px]";
     const curta = emPainel ? 6 : 3;
     const pertoVisiveis = verTodasPerto ? perto : perto.slice(0, curta);
     const quantosNoBairro = perto.filter((p) => p.doBairro).length;
@@ -790,8 +792,12 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
         {renderMapa('mapa-papel mapa-app h-full w-full')}
 
         {/* Topo: busca, localização e filtros flutuando sobre o mapa. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[650] space-y-1.5 p-2">
-          <div className="pointer-events-auto flex items-start gap-2">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[650] space-y-1.5 p-2 baixa:space-y-1">
+          <div className="pointer-events-auto flex items-start gap-2 baixa:gap-1.5">
+            {/* Tela baixa: o cabeçalho some e o logo fica aqui, levando para "Sobre os dados" (onde também está o modo escuro). */}
+            <Link href="/sobre" aria-label="Bússola SUS: sobre os dados e modo escuro" className="impresso hidden h-[46px] w-[46px] shrink-0 place-items-center rounded-cartao no-underline baixa:grid">
+              <Logo tamanho={28} />
+            </Link>
             <div className="min-w-0 flex-1">{topo}</div>
             <button
               type="button"
