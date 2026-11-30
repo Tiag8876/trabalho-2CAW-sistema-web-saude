@@ -1,0 +1,109 @@
+{
+ "consulta": "rua|ANDRE ROCHA|20|Rio de Janeiro",
+ "resposta_resumida": [
+  {
+   "lat": -22.9321991,
+   "lon": -43.375673,
+   "caixa": [
+    -22.9324673,
+    -22.9319203,
+    -43.3760739,
+    -43.3752595
+   ],
+   "classe": "highway",
+   "tipo": "residential",
+   "nome": "Rua Andre Rocha, Taquara, Rio de Janeiro, Região Sudeste"
+  },
+  {
+   "lat": -22.9395753,
+   "lon": -43.3825537,
+   "caixa": [
+    -22.9416523,
+    -22.9375189,
+    -43.3842869,
+    -43.3807973
+   ],
+   "classe": "highway",
+   "tipo": "secondary",
+   "nome": "Rua André Rocha, Taquara, Rio de Janeiro, Região Sudeste"
+  },
+  {
+   "lat": -22.950471,
+   "lon": -43.3911555,
+   "caixa": [
+    -22.9525843,
+    -22.9483559,
+    -43.3917891,
+    -43.3904801
+   ],
+   "classe": "highway",
+   "tipo": "secondary",
+   "nome": "Rua André Rocha, Complexo da Texeira Brandão, Jacarepaguá, Rio de Janeiro"
+  },
+  {
+   "lat": -22.9462085,
+   "lon": -43.389563,
+   "caixa": [
+    -22.9474844,
+    -22.9452513,
+    -43.3901869,
+    -43.3884756
+   ],
+   "classe": "highway",
+   "tipo": "secondary",
+   "nome": "Rua André Rocha, Complexo da Texeira Brandão, Jacarepaguá, Rio de Janeiro"
+  },
+  {
+   "lat": -22.9193756,
+   "lon": -43.3654902,
+   "caixa": [
+    -22.9198359,
+    -22.9189168,
+    -43.3658882,
+    -43.3650903
+   ],
+   "classe": "highway",
+   "tipo": "secondary",
+   "nome": "Rua André Rocha, Taquara, Rio de Janeiro, Região Sudeste"
+  },
+  {
+   "lat": -22.9253841,
+   "lon": -43.3705814,
+   "caixa": [
+    -22.9257718,
+    -22.9249979,
+    -43.3709139,
+    -43.3702471
+   ],
+   "classe": "highway",
+   "tipo": "secondary",
+   "nome": "Rua André Rocha, Taquara, Rio de Janeiro, Região Sudeste"
+  },
+  {
+   "lat": -22.9325976,
+   "lon": -43.375655,
+   "caixa": [
+    -22.9328259,
+    -22.932382,
+    -43.3759052,
+    -43.375393
+   ],
+   "classe": "highway",
+   "tipo": "residential",
+   "nome": "Rua André Rocha, André Rocha, Taquara, Rio de Janeiro"
+  },
+  {
+   "lat": -22.9363744,
+   "lon": -43.3796063,
+   "caixa": [
+    -22.936609,
+    -22.9361073,
+    -43.3797748,
+    -43.3794974
+   ],
+   "classe": "highway",
+   "tipo": "secondary",
+   "nome": "Rua André Rocha, Taquara, Rio de Janeiro, Região Sudeste"
+  }
+ ]
+}

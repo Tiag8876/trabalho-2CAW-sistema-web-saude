@@ -1,0 +1,57 @@
+{
+ "fonte": "Overture Maps Places",
+ "release": "2026-11-18.0",
+ "consulta": "read_parquet(s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/*) com bbox do RJ e taxonomy.hierarchy like health_care%",
+ "colunas": [
+  "nome",
+  "categoria",
+  "confianca",
+  "lat",
+  "lon",
+  "endereco",
+  "cidade",
+  "cep"
+ ],
+ "exemplo": [
+  [
+   "Upa de Jacarepaguá",
+   "emergency_department",
+   0.916,
+   -22.9231579,
+   -43.3691163,
+   "R. André Rocha",
+   "Rio de Janeiro",
+   "22730-522"
+  ],
+  [
+   "UPA Engenho de Dentro",
+   "emergency_department",
+   0.977,
+   -22.9035852,
+   -43.3006181,
+   "R. Bernardo",
+   "Rio de Janeiro",
+   "20745-270"
+  ],
+  [
+   "Hospital Federal Cardoso Fontes",
+   "hospital",
+   0.709,
+   -22.895926,
+   -43.44008,
+   null,
+   "Rio de Janeiro",
+   null
+  ],
+  [
+   "UPA 24h Ilha do Governador",
+   "hospital",
+   0.87,
+   -22.8046299,
+   -43.1788993,
+   "Pq. Poeta Manoel Bandeira, S/N",
+   "Rio de Janeiro",
+   "21910-296"
+  ]
+ ]
+}

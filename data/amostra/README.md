@@ -22,6 +22,16 @@ Coletadas em **18/11/2026** com `curl` a partir da máquina de desenvolvimento. 
 
 O arquivo bruto do CNES (57 MB) fica em `data/bruto/`, que está no `.gitignore`.
 
+### Fontes de apoio (não governamentais) usadas para posição, CEP e mapa
+
+| Arquivo | URL e parâmetros | Para que serve | Observação |
+|---|---|---|---|
+| `overture_saude_rj_exemplo.json` | bucket público `s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/*.parquet`, lido com DuckDB filtrando a caixa do RJ (`bbox.xmin` −44,95 a −40,90; `bbox.ymin` −23,40 a −20,70) e `taxonomy.hierarchy like 'health_care%'` | pin no prédio certo | 4 linhas reais (UPA Jacarepaguá, Cardoso Fontes, UPA Ilha do Governador, UPA Engenho de Dentro); arquivo completo em `data/geocode/overture_rj.json`, baixado em 26/11/2026 |
+| `nominatim_busca_andre_rocha.json` | `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=br&street=20 ANDRE ROCHA&city=Rio de Janeiro&state=Rio de Janeiro` | conferir o endereço da unidade | resposta resumida (ponto, caixa, classe, nome); todas as consultas em `data/geocode/nominatim.json` |
+| (na hora) | `https://nominatim.openstreetmap.org/search?format=jsonv2&polygon_geojson=1&q=<bairro>, <município>, RJ` | contorno do bairro (`/api/bairros/contorno`) | só aceita polígono a até 3 km das unidades do bairro |
+| (na hora) | `https://tiles.openfreemap.org/styles/positron` (claro) e `/fiord` (escuro) | desenho do mapa | sem chave; © OpenStreetMap, OpenMapTiles |
+
+
 ## Fonte de apoio (não governamental): Overture Maps Places
 `data/geocode/overture_rj.json` (gerado por `npm run carga:overture`, release `2026-11-18.0`, baixado em 26/11/2026) tem 29.061 lugares de saúde do RJ (nome, categoria, confiança, ponto, endereço) do bucket público `s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/`, licença CDLA-Permissive-2.0, sem chave. A `carga:conferir` usa esses lugares (confiança ≥ 0,5) para pôr o pin no próprio prédio: em 26/11/2026, 446 pins vieram da Overture, 53 do OpenStreetMap (prédio), 163 do endereço e 2.376 ficaram no ponto do CNES (1.542 confirmados perto do endereço).
 
