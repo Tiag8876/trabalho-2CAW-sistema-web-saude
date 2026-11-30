@@ -881,7 +881,8 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
             <FolhaConvite
               titulo={noMunicipio != null && alvo?.tipo === 'municipio' ? `${alvo.nome}: ${formato.format(noMunicipio)} unidades do SUS` : undefined}
               texto={noMunicipio != null ? 'Aproxime e toque numa unidade para ver a ficha.' : undefined}
-              aoLocalizar={usarLocalizacao}
+              // No computador não há "perto de mim": sem GPS, o navegador estima pela rede e erra por quilômetros (pedido do usuário).
+              aoLocalizar={sobreMapa ? undefined : usarLocalizacao}
               localizando={local.estado === 'pedindo'}
             />
           )}
@@ -1021,6 +1022,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
               {/* No celular, só o ícone (o nome fica para o leitor de tela). */}
               <span className="sr-only sm:not-sr-only">{cheia ? 'Sair da tela cheia' : 'Tela cheia'}</span>
             </button>
+            {!sobreMapa && (
             <button type="button" onClick={usarLocalizacao} className={botaoMapa} disabled={local.estado === 'pedindo'}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="4" />
@@ -1028,6 +1030,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
               </svg>
               <span className="sr-only sm:not-sr-only">{local.estado === 'pedindo' ? 'Localizando...' : 'Minha localização'}</span>
             </button>
+            )}
           </div>
           {renderMapa(`mapa-papel w-full ${cheia ? 'h-full' : 'h-[420px] sm:h-[520px] lg:h-full'}`)}
 

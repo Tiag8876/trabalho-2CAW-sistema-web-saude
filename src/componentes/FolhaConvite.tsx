@@ -1,10 +1,12 @@
 // Folha de baixo do mapa no celular, no estado "convite": a pergunta e o botão principal (enxuta: o mapa é o foco).
 // É um componente separado para aparecer no PRIMEIRO instante da página (antes de o código do mapa chegar)
 // e continuar igual depois que o mapa monta: a pessoa já vê o que fazer enquanto o mapa carrega.
-type Props = { titulo?: string; /** Linha de apoio opcional (ex.: dica depois de escolher um município). */ texto?: string; aoLocalizar: () => void; localizando: boolean };
+type Props = { titulo?: string; /** Linha de apoio opcional (ex.: dica depois de escolher um município). */ texto?: string; /** Sem esta função (computador), não há botão de localização: a busca por CEP é o caminho. */ aoLocalizar?: () => void; localizando?: boolean };
+
+const TITULO_PADRAO = 'Qual porta do SUS você procura hoje?';
 
 export function FolhaConvite({
-  titulo = 'Qual porta do SUS você procura hoje?',
+  titulo = TITULO_PADRAO,
   texto,
   aoLocalizar,
   localizando,
@@ -13,9 +15,11 @@ export function FolhaConvite({
     <div>
       {/* Título e dica num bloco só de texto (é o primeiro conteúdo grande que o navegador pinta). */}
       <p className="text-[13px] leading-snug text-texto-sec">
-        <strong className="block font-titulo text-base font-medium leading-snug text-texto baixa:text-[15px]">{titulo}</strong>
+        {/* No computador o título do painel já faz a pergunta: aqui só fica a dica. */}
+        {(aoLocalizar || titulo !== TITULO_PADRAO) && <strong className="block font-titulo text-base font-medium leading-snug text-texto baixa:text-[15px]">{titulo}</strong>}
         {texto}
       </p>
+      {aoLocalizar ? (
       <button
         type="button"
         onClick={aoLocalizar}
@@ -28,6 +32,9 @@ export function FolhaConvite({
         </svg>
         {localizando ? 'Localizando...' : 'Ver unidades perto de mim'}
       </button>
+      ) : (
+        <p className="text-[13px] text-texto-sec">Digite seu CEP, bairro ou município na busca acima para ver as unidades mais perto.</p>
+      )}
     </div>
   );
 }
