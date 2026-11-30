@@ -1,6 +1,6 @@
 // Testa a regra que decide se o pin fica no ponto do CNES ou vai para o endereço, e o link "Como chegar".
 import { describe, expect, it } from 'vitest';
-import { citaBairro, decidir, numeraisConflitam, mesmoEstabelecimento, mesmoTipoNaRua, palavrasProprias, dentroDaMalha, distanciaAteCaixa, type Malha } from '../scripts/lib/conferencia.js';
+import { citaBairro, decidir, mesmaRua, numeraisConflitam, mesmoEstabelecimento, mesmoTipoNaRua, palavrasProprias, dentroDaMalha, distanciaAteCaixa, type Malha } from '../scripts/lib/conferencia.js';
 import { consultaLivre, consultaRua, semTipoDeVia, type Achado } from '../scripts/lib/geocode.js';
 import { linkComoChegar } from '../src/util/rota.js';
 
@@ -119,6 +119,16 @@ describe('Overture Maps: o pin vai para o próprio prédio', () => {
     expect(numeraisConflitam('Unidade de Saude da Familia Guarani III', 'PSF Guarani I')).toBe(true);
     expect(mesmoEstabelecimento(lugar('Centro Médico João XXIII, Av. João XXIII, 1900', 0, 0), 'SMS UPA 24h Joao Xxiii Ap 53', [], 'upa')).toBe(false);
     expect(mesmoEstabelecimento(lugar('Hospital Municipal Barata Ribeiro, Rua Visconde de Niterói, 1450', 0, 0), 'SMS Hospital Municipal Barata Ribeiro Ap 10', [], 'hospital')).toBe(true);
+  });
+  it('unidade com o nome do bairro: "UPA Cidade de Deus" casa, "Hospital Infantil de Belford Roxo" não', () => {
+    expect(mesmoEstabelecimento(lugar('UPA Cidade de Deus, R. Edgard Werneck, 1615', 0, 0, 'urgent_care_clinic'), 'SMS UPA 24h Cidade de Deus Ap 40', ['CIDADES DE DEUS', 'Rio de Janeiro'], 'upa', 'RUA EDGAR WERNECK')).toBe(true);
+    expect(mesmoEstabelecimento(lugar('Maternidade Municipal de Belford Roxo, Av. Benjamin Pinto Dias, 922', 0, 0), 'Hospital Municipal de Belford Roxo', ['VILA MEDEIROS', 'Belford Roxo'], 'hospital', 'AVENIDA RETIRO DA IMPRENSA')).toBe(false);
+    expect(mesmoEstabelecimento(lugar('Hospital Infantil de Belford Roxo, Rua Djalma, 5', 0, 0), 'Hospital Municipal de Belford Roxo', ['VILA MEDEIROS', 'Belford Roxo'], 'hospital')).toBe(false);
+    expect(mesmoEstabelecimento(lugar('Cartão de TODOS Jacarepaguá, Estr. do Tindiba', 0, 0), 'Ses RJ UPA 24h Jacarepagua', ['TAQUARA JACAREPAGU', 'Rio de Janeiro'], 'upa')).toBe(false);
+  });
+  it('rua com uma letra de diferença ("Edgar"/"Edgard") é a mesma rua', () => {
+    expect(mesmaRua('edgar werneck', 'r edgard werneck 1615')).toBe(true);
+    expect(mesmaRua('edgar werneck', 'r edgard souza')).toBe(false);
   });
   it('tipo + rua: aceita abreviação e grafia ("Pq. Poeta Manoel Bandeira"), recusa outro número de porta', () => {
     expect(mesmoTipoNaRua(lugar('UPA 24h Ilha do Governador, Pq. Poeta Manoel Bandeira, S/N', 0, 0), 'upa', 'Ses RJ UPA 24h Ilha do Governador', 'PARQUE POETA MANUEL BANDEIRA', ['COCOTA ILHA DO GOVER'])).toBe(true);

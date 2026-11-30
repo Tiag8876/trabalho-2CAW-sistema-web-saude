@@ -106,14 +106,27 @@ const EH_SAUDE_BASE = (a: Achado) => a.classe === 'healthcare' || (a.classe === 
 const EH_SAUDE = (a: Achado) => EH_SAUDE_BASE(a) && !ANEXO.test(nomeBusca(a.nome.split(',')[0]));
 
 /** O achado é um estabelecimento de saúde com o mesmo nome? Exige palavras próprias em comum (ao menos uma) dos dois lados. */
-export function mesmoEstabelecimento(a: Achado, nome: string, lugares: string[] = [], categoria = ''): boolean {
+export function mesmoEstabelecimento(a: Achado, nome: string, lugares: string[] = [], categoria = '', logradouro: string | null = null): boolean {
   if (!EH_SAUDE(a) || numeraisConflitam(nome, a.nome.split(',')[0])) return false;
   // UPA e CAPS: o nome no mapa tem de dizer o tipo ("Centro Médico João XXIII" não é a "UPA João XXIII").
   const titulo = ` ${nomeBusca(a.nome.split(',')[0])} `;
   if ((categoria === 'upa' || categoria === 'caps') && !CHAVES_DO_TIPO[categoria].some((c) => titulo.includes(` ${c} `)) && !(categoria === 'upa' && /emergency/.test(a.tipo))) return false;
-  const minhas = palavrasProprias(nome, lugares);
-  if (!minhas.length) return false;
-  const dele = new Set(palavrasProprias(a.nome.split(',')[0], lugares));
+  let minhas = palavrasProprias(nome, lugares);
+  let dele = new Set(palavrasProprias(a.nome.split(',')[0], lugares));
+  // Unidade com o nome do próprio bairro ("UPA Cidade de Deus", "CF Taquara"): sem palavras próprias, vale o nome do lugar,
+  // mas só se o nome no mapa também disser o tipo (senão "Cartão de Todos Jacarepaguá" passaria por "UPA Jacarepaguá").
+  if (!minhas.length) {
+    const tipos = CHAVES_DO_TIPO[categoria] ?? [];
+    if (!tipos.some((c) => titulo.includes(` ${c} `))) return false;
+    // O do mapa também não pode ter palavra própria: "Hospital Infantil de Belford Roxo" não é o "Hospital Municipal de Belford Roxo".
+    if (dele.size) return false;
+    // E tem de estar na mesma rua do cadastro ("Maternidade Municipal de Belford Roxo" não é o "Hospital Municipal de Belford Roxo").
+    const via = grafia(nomeBusca(semTipoDeVia(logradouro ?? '')));
+    if (via.length < 5 || !a.nome.split(',').slice(1).some((p) => mesmaRua(via, grafia(nomeBusca(p))))) return false;
+    minhas = palavrasProprias(nome);
+    dele = new Set(palavrasProprias(a.nome.split(',')[0]));
+    if (!minhas.length) return false;
+  }
   const comuns = minhas.filter((p) => dele.has(p)).length;
   // Dos dois lados: metade das minhas palavras e mais da metade das dele ("Tratamento da Mulher" não é "Tratamento da Criança").
   return comuns >= 1 && comuns >= minhas.length / 2 && comuns > dele.size / 2;
@@ -131,6 +144,22 @@ const CHAVES_DO_TIPO: Record<string, string[]> = {
 
 /** Estabelecimento de saúde do mesmo tipo, na rua do cadastro, sem nome próprio que contradiga o da unidade.
  *  Serve para os que estão no mapa só como "UPA" ou "CAPS", sem o nome completo. */
+/** Uma letra de diferença por palavra ("Edgar"/"Edgard", "Votorantim"/"Votorantin") ainda é a mesma rua. */
+function quaseIgual(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  // pula uma letra trocada, sobrando ou faltando, e o resto tem de ser igual
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1);
+}
+/** A via do cadastro aparece no trecho do endereço do mapa, palavra por palavra, tolerando uma letra por palavra. */
+export function mesmaRua(via: string, trecho: string): boolean {
+  if (trecho.includes(via)) return true;
+  const v = via.split(' ').filter((p) => p.length > 2);
+  const t = trecho.split(' ');
+  return v.length > 0 && v.every((p) => t.some((x) => quaseIgual(p, x)));
+}
 export function mesmoTipoNaRua(a: Achado, categoria: string, nome: string, logradouro: string | null | undefined, lugares: string[] = [], numero: string | null = null): boolean {
   if (!EH_SAUDE(a) || numeraisConflitam(nome, a.nome.split(',')[0])) return false;
   // Mesmo número de porta (com folga de 100): "R. São Pedro, 455" não é a unidade do 804.
@@ -139,7 +168,7 @@ export function mesmoTipoNaRua(a: Achado, categoria: string, nome: string, logra
   if (meu > 0 && dele1 > 0 && Math.abs(meu - dele1) > 100) return false;
   const via = grafia(nomeBusca(semTipoDeVia(logradouro ?? '')));
   const partes = a.nome.split(',').map((p) => grafia(nomeBusca(p)));
-  if (via.length < 5 || !partes.slice(1).some((p) => p.includes(via))) return false;
+  if (via.length < 5 || !partes.slice(1).some((p) => mesmaRua(via, p))) return false;
   const titulo = partes[0];
   if (!(CHAVES_DO_TIPO[categoria] ?? []).some((c) => ` ${titulo} `.includes(` ${c} `)) && !(categoria === 'hospital' && a.tipo === 'hospital')) return false;
   const dele = palavrasProprias(a.nome.split(',')[0], lugares);
@@ -170,7 +199,7 @@ export function decidir(ponto: { lat: number; lon: number } | null, achados: Ach
       (lugares.length === 0 && ponto == null && validos.some((a) => distanciaAteCaixa(l.lat, l.lon, a) <= LIMITE_LOCAL_KM)));
   const lugaresDoCadastro = [contexto.bairro ?? '', contexto.municipio ?? ''];
   const nome = contexto.nome ?? '';
-  const porNome = (l: Achado) => mesmoEstabelecimento(l, nome, lugaresDoCadastro, contexto.categoria ?? '');
+  const porNome = (l: Achado) => mesmoEstabelecimento(l, nome, lugaresDoCadastro, contexto.categoria ?? '', contexto.logradouro ?? null);
   const porTipoNaRua = (l: Achado) => mesmoTipoNaRua(l, contexto.categoria ?? '', nome, contexto.logradouro, lugaresDoCadastro, contexto.numero ?? null);
   const doMesmoLugar = (lista: Achado[] | undefined) => (lista ?? []).filter((l) => porNome(l) || porTipoNaRua(l));
   // Vários candidatos: fica o mais perto da rua do endereço; sem rua achada, o mais perto do ponto do CNES.
