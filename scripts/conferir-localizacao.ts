@@ -5,6 +5,9 @@ import './lib/env.js';
 import { obterPool, fecharPool } from '../server/db.js';
 import { decidir, dentroDaMalha, mesmoEstabelecimento, mesmoTipoNaRua, LIMITE_KM, type Malha } from './lib/conferencia.js';
 import { BaseOverture } from './lib/overture.js';
+import { BaseCnefe, casarCnefe, type Casamento } from './lib/cnefe.js';
+import { distanciaKm } from '../src/util/distancia.js';
+import { nomeProprio } from './lib/normalizar.js';
 import { CacheGeocode, consultaBairro, consultaCep, consultaLivre, consultaNome, consultaTipoNaRua, consultaRua, type Achado } from './lib/geocode.js';
 
 const simular = process.argv.includes('--simular');
@@ -28,6 +31,9 @@ const malhas = new Map((await pool.query<{ municipio_id: number; geometria: Malh
 // 1) Perguntar ao Nominatim (só o que ainda não está no cache): rua com número; nome da via sem o tipo; CEP.
 const cache = new CacheGeocode();
 const overture = new BaseOverture();
+const cnefe = new BaseCnefe();
+console.log(`CNEFE (IBGE, Censo 2022): ${cnefe.total} estabelecimentos de saúde`);
+let confirmadosCnefe = 0;
 console.log(`Overture Maps: ${overture.total} estabelecimentos de saúde (release ${overture.release || 'ausente'})`);
 async function achar(u: Unidade): Promise<Achado[]> {
   let achados: Achado[] = [];
@@ -47,7 +53,7 @@ async function achar(u: Unidade): Promise<Achado[]> {
 }
 
 // 2) Decidir unidade por unidade.
-const mover: { u: Unidade; lat: number; lon: number; distancia: number | null; origem: string }[] = [];
+const mover: { u: Unidade; lat: number; lon: number; distancia: number | null; origem: string; cnefe?: Casamento }[] = [];
 let manter = 0;
 let semResposta = 0;
 let duvidoso = 0;
@@ -57,6 +63,16 @@ for (const u of unidades) {
   if (++i % 200 === 0) console.log(`${i}/${unidades.length} unidades (${cache.consultas} consultas novas)`);
   const malha = malhas.get(u.municipio_id);
   const ponto = u.lat != null && u.lon != null ? { lat: u.lat, lon: u.lon } : null;
+  // 1º) CNEFE do IBGE (fonte oficial, coordenada medida em campo no Censo 2022): mesma rua, mesmo número e nome de saúde compatível.
+  const c = casarCnefe(u, cnefe.doMunicipio(u.municipio_id));
+  if (c && (!malha || dentroDaMalha(malha, c.lat, c.lon))) {
+    const dist = ponto ? distanciaKm(ponto.lat, ponto.lon, c.lat, c.lon) : null;
+    // Já no lugar (até 50 m) também fica marcado como conferido pelo CNEFE, com o endereço oficial na ficha.
+    if (dist != null && dist <= 0.05) confirmadosCnefe++;
+    mover.push({ u, lat: c.lat, lon: c.lon, distancia: dist, origem: 'cnefe', cnefe: c });
+    if (++i % 200 === 0) console.log(`${i}/${unidades.length} unidades`);
+    continue;
+  }
   const noMunicipio = (lat: number, lon: number) => (malha ? dentroDaMalha(malha, lat, lon) : false);
   // Overture: estabelecimentos perto do ponto do CNES e perto das ruas achadas (o ponto do CNES pode estar a km do lugar).
   const centros = [...(ponto ? [ponto] : []), ...achados.slice(0, 3)];
@@ -83,7 +99,9 @@ for (const u of unidades) {
 cache.salvar();
 
 // O endereço que acompanha o lugar escolhido na Overture (o do CNES às vezes está errado mesmo com o pin certo).
-function enderecoDoPin(m: { lat: number; lon: number; origem: string }): [string | null, string | null] {
+function enderecoDoPin(m: { lat: number; lon: number; origem: string; cnefe?: Casamento }): [string | null, string | null] {
+  // CNEFE: o endereço oficial do IBGE no ponto do pin ("Rua Edgard Werneck, s/n").
+  if (m.cnefe) return [`${nomeProprio(m.cnefe.rua)}, ${m.cnefe.num || 's/n'}`, m.cnefe.cep?.length === 8 ? m.cnefe.cep : null];
   const e = m.origem === 'overture' ? overture.enderecoEm(m.lat, m.lon) : null;
   return e?.rua && /[a-z]/i.test(e.rua) ? [e.rua.trim(), e.cep && e.cep.length === 8 ? e.cep : null] : [null, null];
 }
@@ -109,6 +127,7 @@ if (!simular) {
 
 console.log(`${simular ? 'SIMULAÇÃO: ' : ''}${unidades.length} unidades conferidas (limite de ${LIMITE_KM} km)`);
 console.log(`  ponto do CNES confirmado pelo endereço: ${manter}`);
+console.log(`  pin no endereço oficial do CNEFE/IBGE:  ${mover.filter((m) => m.origem === 'cnefe').length} (${confirmadosCnefe} deles já estavam no lugar)`);
 console.log(`  pin no estabelecimento da Overture Maps: ${mover.filter((m) => m.origem === 'overture').length}`);
 console.log(`  pin no estabelecimento achado pelo nome (OSM): ${mover.filter((m) => m.origem === 'estabelecimento').length}`);
 console.log(`  pin movido para o endereço:             ${mover.filter((m) => m.origem === 'endereco').length} (${mover.filter((m) => m.distancia == null).length} não tinham ponto)`);

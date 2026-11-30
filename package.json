@@ -20,6 +20,7 @@
     "amostras:gerar": "tsx scripts/gerar-amostras.ts",
     "neon:copiar": "NODE_USE_ENV_PROXY=1 node scripts/copiar-para-neon.mjs",
     "carga:overture": "tsx scripts/baixar-overture.ts",
+    "carga:cnefe": "NODE_USE_ENV_PROXY=1 tsx scripts/baixar-cnefe.ts",
     "carga:conferir": "NODE_USE_ENV_PROXY=1 tsx scripts/conferir-localizacao.ts"
   },
   "dependencies": {
