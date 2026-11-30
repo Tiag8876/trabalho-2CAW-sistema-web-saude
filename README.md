@@ -41,6 +41,31 @@ Níveis do enunciado: **A** = API com resposta em JSON; **C** = arquivo para bai
 
 As fontes de apoio são declaradas no site, em "Sobre os dados". A lista de unidades e todas as informações da ficha vêm do CNES; as fontes de apoio só corrigem **onde fica** o pin.
 
+## Encontramos um erro na fonte oficial (e como tratamos)
+
+Testando o site, vimos UPAs no lugar errado do mapa. Fomos conferir e o erro está **no próprio CNES**: em parte das unidades o **endereço escrito está certo, mas a coordenada (latitude e longitude) está errada**. Exemplos medidos entre o ponto do CNES e o prédio real:
+
+| Unidade | Distância do ponto do CNES até o prédio |
+|---|---|
+| UPA Magalhães Bastos | 21,4 km (o CNES põe no Centro do Rio) |
+| UPA Ilha do Governador | 11,7 km (também no Centro) |
+| UPA Engenho de Dentro | 8,0 km |
+| UPA Manguinhos | 7,4 km |
+| UPA Cidade de Deus | 1,1 km |
+
+O que fizemos, sem inventar nenhum dado:
+- A **lista de unidades e tudo o que aparece na ficha** (nome, tipo, endereço, telefone, horário, serviços) continuam vindo **só do CNES**.
+- **Só o pin** é corrigido, e só quando duas bases abertas de mapas confirmam o prédio. As bases são a Overture Maps e o OpenStreetMap, declaradas como apoio não governamental. A confirmação exige que o nome (ou o tipo e a mesma rua) bata e que o lugar fique no bairro do cadastro. A regra é conservadora e tem testes (`scripts/lib/conferencia.ts`, `tests/conferencia.test.ts`). Na dúvida, fica o ponto do CNES.
+- O **ponto original do CNES fica guardado** no banco (`lat_cnes`, `lon_cnes`), e a ficha diz de onde veio cada pin ("Pin conferido na Overture Maps", "posicionado pelo endereço").
+- **Resultado em 30/11/2026:**
+
+  | Pin | Unidades |
+  |---|---|
+  | No prédio, pela Overture Maps | 453 |
+  | No prédio, pelo OpenStreetMap | 53 |
+  | No endereço | 154 |
+  | Ponto do CNES | 2.314 |
+
 ## Regras sobre os dados (e por quê)
 
 - **Só a rede do SUS aberta ao público.** Entram unidades públicas e as privadas/filantrópicas conveniadas. Saem 1.088 particulares sem SUS e 64 que não são porta para o cidadão: hospitais e policlínicas militares, da polícia, dos bombeiros e de presídios, além de setores da secretaria (vigilância, coordenação, farmácia, NASF, laboratório). O campo `CO_AMBULATORIAL_SUS` sozinho não serve: ele marca "NÃO" em muitos CAPS e UBS municipais.
