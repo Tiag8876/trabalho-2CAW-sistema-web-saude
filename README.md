@@ -173,7 +173,7 @@ db/migrations/        esquema do banco em SQL
 data/amostra/         amostras reais (plano B) e registro das APIs
 data/geocode/         cache das consultas de posição (Nominatim, Overture)
 tests/                testes (Vitest)
-docs/                 enunciado, histórico de prompts, roteiro do vídeo
+docs/                 enunciado e histórico de prompts
 ```
 
 Commits pequenos em português no formato `tipo: descrição` (`feat`, `fix`, `dados`, `docs`, `estilo`, `teste`).
@@ -187,7 +187,7 @@ Commits pequenos em português no formato `tipo: descrição` (`feat`, `fix`, `d
 | Interface e acessibilidade (20%) | celular e computador; teclado; contraste AA testado; tema claro padrão; letra e toque grandes |
 | Código e organização (15%) | estrutura acima, 145 testes, migrations, commits pequenos, este README |
 | Privacidade e ética (10%) | sem dado pessoal; localização só no navegador; avisos "não substitui atendimento" e SAMU 192 fixos |
-| Apresentação (10%) | roteiro em [`docs/roteiro-video.md`](docs/roteiro-video.md) |
+| Apresentação (10%) | vídeo de até 5 minutos com o fluxo principal (entregue à parte) |
 
 ## Créditos dos dados
 
