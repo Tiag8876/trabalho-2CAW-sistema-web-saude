@@ -1,55 +1,194 @@
 # Bússola SUS – RJ
 
-Localizador de unidades do SUS no estado do Rio de Janeiro, com orientação sobre qual tipo de unidade procurar. Projeto acadêmico de Programação Web (sistema nº 5 do enunciado em `docs/atividade.pdf`). **Não é um serviço oficial do SUS ou do Ministério da Saúde.**
+**Qual unidade do SUS procurar e onde ela fica, no estado do Rio de Janeiro.**
 
-> README completo (fontes, esquema do banco, decisões, limitações) é entregue na etapa 12. Regras do projeto em `CLAUDE.md`.
+- **Link público:** https://2caw-sistema-saude.vercel.app
+- **Página "Sobre os dados":** https://2caw-sistema-saude.vercel.app/sobre
+- **Dupla:** _(seu nome)_ e Gabriel _(sobrenome)_ — Programação Web, sistema nº 5 do enunciado (`docs/atividade.pdf`)
 
-## Como rodar (desenvolvimento)
+> Projeto acadêmico. **Não é um serviço oficial do SUS ou do Ministério da Saúde.** Informativo: não substitui atendimento de saúde, não faz diagnóstico nem agendamento. Em emergência, ligue **192 (SAMU)**.
+
+## Problema
+
+Quem precisa de atendimento nem sempre sabe **qual porta do SUS procurar** (UPA, clínica da família, hospital, CAPS, maternidade) nem **qual fica mais perto**. As informações existem em dados abertos (CNES), mas em arquivos técnicos de 230 MB, com nomes como "SMS CF … Ap 40" e, em boa parte das unidades, **coordenadas erradas** (UPAs que caem a 10 ou 20 km do prédio real).
+
+O Bússola SUS transforma esses dados num mapa simples: a pessoa digita o bairro, o CEP ou o município (ou usa a localização do celular), responde "O que você procura?" e vê as unidades mais perto, na ordem que importa (UPA e clínica da família primeiro), com endereço, telefone, horário e "Como chegar".
+
+## Público-alvo
+
+Moradores do estado do RJ que usam o SUS, **com atenção ao público mais velho**: tema claro por padrão, letra legível, botões grandes (toque ≥ 44 px), linguagem simples e poucos passos. Funciona no celular (onde o mapa é a tela inteira) e no computador.
+
+## Fluxo principal
+
+1. Abrir o site → mapa do RJ com as 2.974 unidades da rede do SUS agrupadas.
+2. Digitar **bairro, CEP ou município** (ou, no celular, "Ver unidades perto de mim").
+3. Responder **"O que você procura?"**: UPA, clínica da família, hospital, maternidade, CAPS ou policlínica, cada uma com a distância da mais perto, ou "Ver tudo, por prioridade".
+4. Ver a lista (no celular, puxar a folha para cima abre tudo) e tocar numa unidade → **ficha** com endereço, CEP, telefone, horário, serviços e **Como chegar**.
+
+## Fontes de dados e níveis
+
+Níveis do enunciado: **A** = API com resposta em JSON; **C** = arquivo para baixar e processar. Todas as amostras reais (plano B), com URL, parâmetros e exemplo de resposta, estão em [`data/amostra/`](data/amostra/README.md).
+
+| Fonte | Nível | O que usamos | Como chega ao site |
+|---|---|---|---|
+| **CNES** – Ministério da Saúde (`s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/CNES/cnes_estabelecimentos_csv.zip`, arquivo de 18/11/2026) | C | unidades ativas do RJ: nome, tipo, endereço, telefone, turno, serviços (`ST_*`), coordenadas | carga no banco (`npm run carga:cnes`) |
+| **CNES** – API de dados abertos (`apidadosabertos.saude.gov.br/cnes/...`) | A | tabela de tipos e amostra | amostra do plano B |
+| **IBGE** – Localidades, Malhas e Agregados (`servicodados.ibge.gov.br`) | A | 92 municípios, centroides, contornos, população do Censo 2022 | carga no banco (`npm run carga:ibge`) |
+| **ViaCEP** e **BrasilAPI** (não governamentais) | A | rua e bairro do CEP digitado | consulta na hora, pelo servidor |
+| **OpenStreetMap / Nominatim** (apoio, não governamental) | A | conferir o endereço das unidades, ponto do CEP, contorno dos bairros | cache versionado + consulta na hora |
+| **Overture Maps Places** (apoio, não governamental, Linux Foundation) | C | posição do prédio de cada unidade (29 mil lugares de saúde do RJ) | arquivo `data/geocode/overture_rj.json` |
+| **OpenFreeMap** (dados do OpenStreetMap) | – | desenho do mapa-base | carregado pelo navegador |
+
+As fontes de apoio são declaradas no site, em "Sobre os dados". A lista de unidades e todas as informações da ficha vêm do CNES; as fontes de apoio só corrigem **onde fica** o pin.
+
+## Regras sobre os dados (e por quê)
+
+- **Só a rede do SUS aberta ao público.** Entram unidades públicas e as privadas/filantrópicas conveniadas. Saem 1.088 particulares sem SUS e 64 que não são porta para o cidadão: hospitais e policlínicas militares, da polícia, dos bombeiros e de presídios, além de setores da secretaria (vigilância, coordenação, farmácia, NASF, laboratório). O campo `CO_AMBULATORIAL_SUS` sozinho não serve: ele marca "NÃO" em muitos CAPS e UBS municipais.
+- **Maternidade não é tipo no CNES:** é o hospital com centro obstétrico ou com "maternidade" no nome.
+- **Pins corrigidos:** o pin vai para o prédio achado na Overture Maps (435 unidades) ou no OpenStreetMap (53), ou para o endereço (156). A troca só acontece quando o nome, ou o tipo e a mesma rua, batem e há prova do bairro do cadastro (`scripts/lib/conferencia.ts`, com testes). O ponto original do CNES fica guardado (`lat_cnes`, `lon_cnes`).
+- **Ordem das listas** (`src/util/prioridade.ts`):
+  - primeiro as unidades do bairro buscado;
+  - depois por tipo: UPA → clínica da família → hospital → maternidade → policlínica → CAPS;
+  - entre hospitais: geral 24 h → geral → especializado;
+  - a UPA e o hospital geral 24 h mais perto sempre aparecem.
+
+  É uma regra de organização, não uma recomendação médica.
+- **Distância em linha reta**, calculada no navegador.
+
+## Esquema do banco (PostgreSQL)
+
+Migrations em SQL puro, numeradas, em [`db/migrations/`](db/migrations). Todas as tabelas têm `is_teste` para separar dados inventados dos reais.
+
+```mermaid
+erDiagram
+  cargas ||--o{ municipios : "carga_id"
+  cargas ||--o{ unidades : "carga_id"
+  cargas ||--o{ contagens_carga : "carga_id"
+  cargas ||--o{ malhas_municipio : "carga_id"
+  municipios ||--o{ unidades : "municipio_id"
+  municipios ||--o{ bairros : "municipio_id"
+  municipios ||--|| malhas_municipio : "municipio_id"
+  municipios ||--o{ contagens_carga : "municipio_id"
+  tipos_unidade ||--o{ unidades : "tipo_id"
+  bairros ||--o{ unidades : "bairro_id"
+
+  cargas { serial id PK; text fonte; text url; timestamptz arquivo_modificado_em; timestamptz coletado_em; int linhas_lidas; int linhas_gravadas; bool is_teste }
+  municipios { int id PK "código IBGE"; text nome; text nome_busca; float lat; float lon; int populacao "Censo 2022"; bool is_teste }
+  malhas_municipio { int municipio_id PK; jsonb geometria "contorno IBGE"; bool is_teste }
+  tipos_unidade { int id PK "TP_UNIDADE"; text descricao; text categoria; bool is_teste }
+  bairros { serial id PK; int municipio_id FK; text nome; bool is_teste }
+  unidades { serial id PK; text cnes UK; text nome; int tipo_id FK; int municipio_id FK; text logradouro; text bairro; text cep; text telefone; float lat; float lon; text turno; bool atende_sus; bool eh_maternidade; text localizacao_origem; float lat_cnes; float lon_cnes; text rua_mapa; bool is_teste }
+  contagens_carga { int carga_id PK; int municipio_id PK; text categoria PK; int quantidade; bool is_teste }
+```
+
+- `cargas`: cada carga feita (fonte, URL, data do arquivo e quantas linhas). É de onde sai o "atualizado em" de cada tela.
+- `municipios` / `malhas_municipio`: os 92 municípios do IBGE, com centro, população e contorno.
+- `tipos_unidade`: os tipos do CNES e a categoria que o site mostra.
+- `unidades`: a ficha pública de cada unidade. **Não guarda** razão social, CNPJ nem e-mail.
+- `contagens_carga`: quantas unidades de cada tipo por município em cada carga, para o histórico.
+
+## Como rodar
+
+### Usar
+Abra https://2caw-sistema-saude.vercel.app. Nada para instalar.
+
+### Rodar na sua máquina (Node 22 e PostgreSQL 16)
 
 ```bash
 npm install
-npm run dev      # API em :3001 e front em :5173 (o Vite repassa /api para a API)
-npm test
+cp .env.example .env              # DATABASE_URL do banco local (nunca versionar o .env)
+service postgresql start
+npm run db:migrar                 # cria as tabelas
+npm run carga:ibge                # municípios, centroides, contornos e população (IBGE)
+npm run carga:cnes -- --baixar    # baixa o CNES (57 MB) e grava as unidades do RJ
+npm run carga:overture            # lugares de saúde da Overture Maps (opcional: o arquivo já está no repositório)
+npm run carga:conferir            # corrige os pins (usa o cache das consultas)
+npm run amostras:gerar            # atualiza o plano B
+npm run dev                       # API em :3001 e site em :5173
+```
+
+Testes e build:
+
+```bash
+npm test          # 145 testes (Vitest): regras de carga, conferência dos pins, prioridade, API, contraste AA
 npm run build
 ```
 
-## Identidade visual e design system
+### Produção
+Um único projeto na Vercel: o site sai do build do Vite (`dist/`) e a API Express roda como função (`api/index.ts`). O banco é o Neon (PostgreSQL), ligado pela variável `DATABASE_URL` da Vercel. A carga roda na máquina de desenvolvimento e vai para o Neon com `NEON_URL=… npm run neon:copiar`, que copia só dados reais.
 
-Conceito "guia de bolso ilustrado": papel claro e tinta azul-escura, títulos em serifada editorial (Fraunces), ilustrações próprias em traço levemente irregular, sombras "impressas", fita adesiva e carimbos. Um mapa de verdade (Leaflet, com mapa-base claro do OpenFreeMap feito com dados do OpenStreetMap) ocupa a primeira tela inteira, com a busca por município, bairro ou CEP num painel sobre ele: zoom, as unidades da rede do SUS (CNES) agrupadas e, ao clicar numa unidade, a ficha com endereço, CEP, telefone, horário, serviços e "como chegar". Logotipo próprio (rosa dos ventos com agulha âmbar) e mascote "Norte" com 6 estados. Contraste AA conferido por teste automático nos dois temas; tudo fica parado para quem pede "reduzir movimento". Lighthouse no celular: desempenho 92–93, acessibilidade 100, boas práticas 100. Mapa: © colaboradores do OpenStreetMap, OpenMapTiles e OpenFreeMap (apoio, não governamental). Vitrine dos componentes em `/design`.
+### Plano B
+Se o banco não responder, a API usa as amostras reais de `data/amostra/` e devolve `modo: "offline"`. O site então mostra "Dados de <data> (modo offline)".
 
-## Banco e carga dos dados
+### Dados de teste
+Com `npm run seed:teste` / `npm run seed:limpar`, todas as linhas ficam com `is_teste = true`, os nomes levam "Teste", os códigos ficam fora da faixa real e os pontos ficam no mar. A API só devolve esses dados com `?teste=1` e, nesse caso, o site mostra "Dados de teste, não são reais". Nunca vão para a produção.
 
-```bash
-service postgresql start          # Postgres 16 local
-cp .env.example .env              # DATABASE_URL do banco local
-npm run db:migrar                 # cria as tabelas (pode rodar de novo, não repete)
-npm run carga:ibge                # municípios, centroides e população (APIs do IBGE)
-npm run carga:ibge -- --offline   # mesma carga a partir de data/amostra/ (plano B)
-npm run carga:cnes -- --baixar    # baixa o CNES e grava as unidades do RJ
-npm run carga:overture            # baixa da Overture Maps (base aberta de lugares, sem chave) os estabelecimentos de saúde do RJ
-npm run carga:conferir            # confere o ponto de cada unidade com o endereço (OpenStreetMap, apoio) e corrige os pins errados
-```
+## Privacidade, segurança e acessibilidade
 
-## Dados de teste (fictícios)
+- **Dados:** só públicos e agregados. Sem login, sem cookies de rastreio, sem analytics.
+- **Localização do celular:** usada só no navegador, para calcular as distâncias; não é enviada ao servidor.
+- **Chaves:** só em variável de ambiente (`.env.example` versionado, `.env` ignorado). Nenhuma API usada exige chave.
+- **Em toda tela:**
+  - "Fonte: …, atualizado em …";
+  - selo "Projeto acadêmico";
+  - faixa fixa "Informativo. Não substitui atendimento de saúde. Emergência: SAMU 192.";
+  - estados de carregando, vazio e erro.
+- **Acessibilidade:** tudo em português simples, navegação por teclado com foco visível, contraste AA conferido por teste automático nos temas claro e escuro, pins que diferem pela forma e não só pela cor, lista em texto como alternativa ao mapa, respeito a "reduzir movimento" e verificação com axe-core.
 
-O banco pode receber dados **inventados** para desenvolver e demonstrar o sistema. Toda linha gerada tem `is_teste = true`, nomes com "Teste", códigos que nunca coincidem com os reais (municípios com código começando em 99, que não é código de UF; CNES começando com a letra T, já que todo CNES real é só número; tipos 901 e 902), telefone sempre vazio e pontos no mar, ao sul de Cabo Frio, para nunca parecerem um lugar real. A API **esconde** esses dados por padrão; com `?teste=1` eles aparecem e a resposta traz `contem_dados_teste: true` e uma `fonte_teste` própria, que fazem o front mostrar o aviso "Dados de teste, não são reais".
+## Limitações conhecidas
 
-Funciona mesmo antes da carga do CNES (o seed grava os tipos de unidade oficiais de que precisa); só exige `db:migrar` e `carga:ibge` (online ou `--offline`).
+- **Dados do CNES:** o cadastro pode estar desatualizado (horário, telefone, unidade fechada). Confirme antes de ir.
+- **Pins:** 2.330 unidades continuam no ponto do CNES. Em 1.514 delas o ponto fica a até 1 km da rua do endereço (ou a menos de 50 m do prédio achado); as outras 817 não puderam ser conferidas (endereço não encontrado ou sem prova do bairro). As fontes de posição (Overture, OpenStreetMap) não são oficiais.
+- **Regras pelo nome:** "acesso fechado", "hospital especializado" e "clínica da família × centro de saúde" são decididos pelo nome, porque o CNES não tem esses campos. Algum caso pode escapar.
+- **"Hospital geral 24 h"** usa o horário do cadastro. Não mede o tamanho real do hospital.
+- **Distâncias:** em linha reta. O caminho real aparece em "Como chegar".
+- **"Perto de mim":** só no celular. No computador o navegador estima a posição pela rede e erra por quilômetros, então lá a busca é por CEP, bairro ou município. No celular, se a leitura vier imprecisa, o site avisa e deixa arrastar o pin.
+- **Bairros:** vêm do texto do cadastro de cada unidade (o IBGE não tem lista de bairros). Só aparecem bairros que têm unidade, e alguns nomes vêm cortados ("Recreio dos Bandeira").
+- **Fora do escopo desta versão:** o questionário de orientação, o chatbot do Norte e a página de vazios assistenciais previstos no plano não foram implementados. O foco ficou no fluxo principal (achar a unidade certa e perto).
+- **Desempenho no celular:** o Lighthouse com rede lenta simulada fica entre 64 e 72, porque o mapa é pesado. Acessibilidade fica em 100.
 
-```bash
-npm run seed:teste    # apaga o teste anterior e gera de novo (rodar duas vezes dá o mesmo resultado)
-npm run seed:limpar   # apaga só as linhas com is_teste = true; os dados reais não mudam
-```
+## Adaptações em relação ao enunciado
 
-Linhas geradas por tabela:
-
-| Tabela | Linhas | Como os valores são inventados |
+| Enunciado | Usamos | Por quê |
 |---|---|---|
-| `cargas` | 12 | uma por mês de nov/2025 a nov/2026, **sem maio/2026** (período sem dados) |
-| `tipos_unidade` | 2 | 901 "teste – atenção básica" e 902 "teste – urgência" |
-| `municipios` | 20 | nomes fictícios; população sorteada de 2 mil a 400 mil (semente fixa) |
-| `bairros` | 28 | 1 a 3 por município, nomes como "Centro Teste" |
-| `unidades` | 66 | 2 por município comum, de tipos variados, e 30 UBS no município "Lotado" |
-| `contagens_carga` | 1.440 | 20 municípios × 6 categorias × 12 meses, com pequena variação de um mês para outro |
+| Google AI Studio / Antigravity | Claude Code (na web) | ferramenta de IA disponível para a dupla; mesmo método: prompt-base, etapas pequenas, testes e commits |
+| SQLite | PostgreSQL (Neon) | banco gratuito que funciona com a Vercel |
+| Script em Python | scripts em Node/TypeScript | uma linguagem só no projeto inteiro |
+| Cloud Run | Vercel | site e API num projeto só, plano gratuito |
 
-Casos de borda: município **sem nenhuma unidade**; município com **valor muito alto** (30 UBS para 2 mil habitantes = 150 por 10 mil); município com **população vazia**; **mês sem dados** na série; 2 unidades **sem coordenadas** ("sem localização no mapa"); 11 unidades **sem bairro**.
+## Prompts usados
+
+O pedido inicial, o plano aprovado e **cada pedido seguinte, com o que precisou ser corrigido**, estão em [`docs/prompts.md`](docs/prompts.md). As regras fixas do projeto, usadas como prompt-base em toda sessão, estão em [`CLAUDE.md`](CLAUDE.md).
+
+## Organização do código
+
+```
+api/index.ts          função da Vercel (Express)
+server/               rotas da API, acesso ao banco, plano B
+src/                  site (React + Vite + Tailwind)
+  componentes/        mapa, busca, ficha, "O que você procura?", logotipo, mascote
+  util/               regras puras e testadas (distância, prioridade, bairro, localização, rota)
+scripts/              cargas (IBGE, CNES, Overture), conferência dos pins, amostras, seed de teste
+db/migrations/        esquema do banco em SQL
+data/amostra/         amostras reais (plano B) e registro das APIs
+data/geocode/         cache das consultas de posição (Nominatim, Overture)
+tests/                testes (Vitest)
+docs/                 enunciado, histórico de prompts, roteiro do vídeo
+```
+
+Commits pequenos em português no formato `tipo: descrição` (`feat`, `fix`, `dados`, `docs`, `estilo`, `teste`).
+
+## Como atendemos aos critérios de avaliação
+
+| Critério | Onde ver |
+|---|---|
+| Uso correto das APIs e dos dados (25%) | requisições reais a CNES, IBGE, CEP e Nominatim; tratamento de erro e modo offline (`server/app.ts`); plano B em `data/amostra/`; fontes citadas em toda tela e em `/sobre` |
+| Qualidade da solução em saúde (20%) | regra "só SUS aberto ao público"; tipos e prioridade explicados; pins conferidos; nenhum diagnóstico nem recomendação médica |
+| Interface e acessibilidade (20%) | celular e computador; teclado; contraste AA testado; tema claro padrão; letra e toque grandes |
+| Código e organização (15%) | estrutura acima, 145 testes, migrations, commits pequenos, este README |
+| Privacidade e ética (10%) | sem dado pessoal; localização só no navegador; avisos "não substitui atendimento" e SAMU 192 fixos |
+| Apresentação (10%) | roteiro em [`docs/roteiro-video.md`](docs/roteiro-video.md) |
+
+## Créditos dos dados
+
+CNES/DATASUS – Ministério da Saúde; IBGE; ViaCEP; BrasilAPI; © colaboradores do OpenStreetMap (ODbL); OpenMapTiles; OpenFreeMap; Overture Maps Foundation.
