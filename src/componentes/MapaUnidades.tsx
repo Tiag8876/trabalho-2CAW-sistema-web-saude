@@ -492,7 +492,7 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
           </a>
         )}
         <p className="text-[11px] leading-tight text-texto-sec">
-          CNES {ficha.cnes}. {ficha.localizacao_origem === 'endereco' ? 'Pin posicionado pelo endereço (aproximado).' : ficha.localizacao_origem === 'estabelecimento' ? 'Pin conferido no OpenStreetMap.' : ficha.localizacao_origem === 'overture' ? 'Pin conferido na Overture Maps.' : ficha.localizacao_origem === 'cnefe' ? 'Pin no endereço do CNEFE (IBGE, Censo 2022).' : 'Confirme o horário antes de ir.'}
+          CNES {ficha.cnes}. {ficha.localizacao_origem === 'endereco' ? 'Pin posicionado pelo endereço (aproximado).' : ficha.localizacao_origem === 'estabelecimento' ? 'Pin conferido no OpenStreetMap.' : ficha.localizacao_origem === 'overture' ? 'Pin conferido na Overture Maps.' : ficha.localizacao_origem === 'cnefe' ? 'Pin no endereço do CNEFE (IBGE, Censo 2022).' : 'Posição como está no cadastro do Ministério (não conferida).'}
         </p>
       </div>
     </article>
