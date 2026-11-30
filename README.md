@@ -45,7 +45,7 @@ As fontes de apoio são declaradas no site, em "Sobre os dados". A lista de unid
 
 - **Só a rede do SUS aberta ao público.** Entram unidades públicas e as privadas/filantrópicas conveniadas. Saem 1.088 particulares sem SUS e 64 que não são porta para o cidadão: hospitais e policlínicas militares, da polícia, dos bombeiros e de presídios, além de setores da secretaria (vigilância, coordenação, farmácia, NASF, laboratório). O campo `CO_AMBULATORIAL_SUS` sozinho não serve: ele marca "NÃO" em muitos CAPS e UBS municipais.
 - **Maternidade não é tipo no CNES:** é o hospital com centro obstétrico ou com "maternidade" no nome.
-- **Pins corrigidos:** o pin vai para o prédio achado na Overture Maps (435 unidades) ou no OpenStreetMap (53), ou para o endereço (156). A troca só acontece quando o nome, ou o tipo e a mesma rua, batem e há prova do bairro do cadastro (`scripts/lib/conferencia.ts`, com testes). O ponto original do CNES fica guardado (`lat_cnes`, `lon_cnes`).
+- **Pins corrigidos:** o pin vai para o prédio achado na Overture Maps (453 unidades) ou no OpenStreetMap (53), ou para o endereço (154). A troca só acontece quando o nome, ou o tipo e a mesma rua, batem e há prova do bairro do cadastro (`scripts/lib/conferencia.ts`, com testes). O ponto original do CNES fica guardado (`lat_cnes`, `lon_cnes`).
 - **Ordem das listas** (`src/util/prioridade.ts`):
   - primeiro as unidades do bairro buscado;
   - depois por tipo: UPA → clínica da família → hospital → maternidade → policlínica → CAPS;
@@ -138,7 +138,7 @@ Com `npm run seed:teste` / `npm run seed:limpar`, todas as linhas ficam com `is_
 ## Limitações conhecidas
 
 - **Dados do CNES:** o cadastro pode estar desatualizado (horário, telefone, unidade fechada). Confirme antes de ir.
-- **Pins:** 2.330 unidades continuam no ponto do CNES. Em 1.514 delas o ponto fica a até 1 km da rua do endereço (ou a menos de 50 m do prédio achado); as outras 817 não puderam ser conferidas (endereço não encontrado ou sem prova do bairro). As fontes de posição (Overture, OpenStreetMap) não são oficiais.
+- **Pins:** 2.314 unidades continuam no ponto do CNES. Em 1.509 delas o ponto fica a até 1 km da rua do endereço (ou a menos de 50 m do prédio achado); as outras 805 não puderam ser conferidas (endereço não encontrado ou sem prova do bairro). As fontes de posição (Overture, OpenStreetMap) não são oficiais.
 - **Regras pelo nome:** "acesso fechado", "hospital especializado" e "clínica da família × centro de saúde" são decididos pelo nome, porque o CNES não tem esses campos. Algum caso pode escapar.
 - **"Hospital geral 24 h"** usa o horário do cadastro. Não mede o tamanho real do hospital.
 - **Distâncias:** em linha reta. O caminho real aparece em "Como chegar".

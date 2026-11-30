@@ -45,7 +45,7 @@ export function Sobre() {
           </li>
           <li>
             Em parte das unidades o ponto do mapa informado no CNES não bate com o endereço escrito. Conferimos cada unidade em duas bases abertas e gratuitas de apoio, não governamentais: a Overture Maps
-            (lugares) e o OpenStreetMap (ruas e lugares). Em 435 unidades o pin foi para o próprio prédio achado na Overture Maps e em 53 para o prédio achado no OpenStreetMap; em 156 foi
+            (lugares) e o OpenStreetMap (ruas e lugares). Em 453 unidades o pin foi para o próprio prédio achado na Overture Maps e em 53 para o prédio achado no OpenStreetMap; em 154 foi
             para o endereço e a ficha avisa "Pin posicionado pelo endereço (aproximado)". Só movemos com o nome (ou tipo e rua) batendo e com prova do bairro do cadastro. Nas demais vale o ponto do CNES. O botão "Como chegar" vai até o pin quando ele foi
             conferido no prédio e, nas demais, usa o endereço escrito. A busca por CEP também usa o OpenStreetMap para achar o ponto.
           </li>
