@@ -36,6 +36,7 @@ Níveis do enunciado: **A** = API com resposta em JSON; **C** = arquivo para bai
 | **IBGE** – Localidades, Malhas e Agregados (`servicodados.ibge.gov.br`) | A | 92 municípios, centroides, contornos, população do Censo 2022 | carga no banco (`npm run carga:ibge`) |
 | **ViaCEP** e **BrasilAPI** (não governamentais) | A | rua e bairro do CEP digitado | consulta na hora, pelo servidor |
 | **OpenStreetMap / Nominatim** (apoio, não governamental) | A | conferir o endereço das unidades, ponto do CEP, contorno dos bairros | cache versionado + consulta na hora |
+| **CNEFE – IBGE, Censo 2022** (`ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/CSV/UF/33_RJ.zip`) | C | endereço e coordenada medida em campo dos 15.402 estabelecimentos de saúde do RJ | arquivo processado na carga (`npm run carga:cnefe`) e usado para o pin |
 | **Overture Maps Places** (apoio, não governamental, Linux Foundation) | C | posição do prédio de cada unidade (29 mil lugares de saúde do RJ) | arquivo `data/geocode/overture_rj.json` |
 | **OpenFreeMap** (dados do OpenStreetMap) | – | desenho do mapa-base | carregado pelo navegador |
 
@@ -55,22 +56,23 @@ Testando o site, vimos UPAs no lugar errado do mapa. Fomos conferir e o erro est
 
 O que fizemos, sem inventar nenhum dado:
 - A **lista de unidades e tudo o que aparece na ficha** (nome, tipo, endereço, telefone, horário, serviços) continuam vindo **só do CNES**.
-- **Só o pin** é corrigido, e só quando duas bases abertas de mapas confirmam o prédio. As bases são a Overture Maps e o OpenStreetMap, declaradas como apoio não governamental. A confirmação exige que o nome (ou o tipo e a mesma rua) bata e que o lugar fique no bairro do cadastro. A regra é conservadora e tem testes (`scripts/lib/conferencia.ts`, `tests/conferencia.test.ts`). Na dúvida, fica o ponto do CNES.
+- **Só o pin** é corrigido. Primeiro com outra fonte **oficial**, o **CNEFE do IBGE** (Censo 2022), que tem o endereço e a coordenada medida pelo recenseador de cada estabelecimento de saúde. A troca exige a mesma rua, o mesmo número e um nome de unidade de saúde compatível. Só onde o CNEFE não resolve entram duas bases abertas de mapas, a Overture Maps e o OpenStreetMap, declaradas como apoio não governamental, exigindo que o nome (ou o tipo e a mesma rua) bata e que o lugar fique no bairro do cadastro. A regra é conservadora e tem testes (`scripts/lib/conferencia.ts`, `tests/conferencia.test.ts`). Na dúvida, fica o ponto do CNES.
 - O **ponto original do CNES fica guardado** no banco (`lat_cnes`, `lon_cnes`), e a ficha diz de onde veio cada pin ("Pin conferido na Overture Maps", "posicionado pelo endereço").
 - **Resultado em 30/11/2026:**
 
   | Pin | Unidades |
   |---|---|
-  | No prédio, pela Overture Maps | 453 |
-  | No prédio, pelo OpenStreetMap | 53 |
-  | No endereço | 154 |
-  | Ponto do CNES | 2.314 |
+  | No endereço oficial do CNEFE (IBGE) | 1.068 (428 já estavam certos) |
+  | No prédio, pela Overture Maps | 242 |
+  | No prédio, pelo OpenStreetMap | 31 |
+  | No endereço (rua achada no OpenStreetMap) | 105 |
+  | Ponto do CNES | 1.528 |
 
 ## Regras sobre os dados (e por quê)
 
 - **Só a rede do SUS aberta ao público.** Entram unidades públicas e as privadas/filantrópicas conveniadas. Saem 1.088 particulares sem SUS e 64 que não são porta para o cidadão: hospitais e policlínicas militares, da polícia, dos bombeiros e de presídios, além de setores da secretaria (vigilância, coordenação, farmácia, NASF, laboratório). O campo `CO_AMBULATORIAL_SUS` sozinho não serve: ele marca "NÃO" em muitos CAPS e UBS municipais.
 - **Maternidade não é tipo no CNES:** é o hospital com centro obstétrico ou com "maternidade" no nome.
-- **Pins corrigidos:** o pin vai para o prédio achado na Overture Maps (453 unidades) ou no OpenStreetMap (53), ou para o endereço (154). A troca só acontece quando o nome, ou o tipo e a mesma rua, batem e há prova do bairro do cadastro (`scripts/lib/conferencia.ts`, com testes). O ponto original do CNES fica guardado (`lat_cnes`, `lon_cnes`).
+- **Pins corrigidos:** o pin vai para o endereço do CNEFE do IBGE (1.068 unidades), para o prédio achado na Overture Maps (242) ou no OpenStreetMap (31), ou para o endereço (105). A troca só acontece quando o nome, ou o tipo e a mesma rua, batem e há prova do bairro do cadastro (`scripts/lib/conferencia.ts`, com testes). O ponto original do CNES fica guardado (`lat_cnes`, `lon_cnes`).
 - **Ordem das listas** (`src/util/prioridade.ts`):
   - primeiro as unidades do bairro buscado;
   - depois por tipo: UPA → clínica da família → hospital → maternidade → policlínica → CAPS;
@@ -126,6 +128,7 @@ service postgresql start
 npm run db:migrar                 # cria as tabelas
 npm run carga:ibge                # municípios, centroides, contornos e população (IBGE)
 npm run carga:cnes -- --baixar    # baixa o CNES (57 MB) e grava as unidades do RJ
+npm run carga:cnefe -- --baixar   # CNEFE do IBGE (340 MB): endereço e coordenada dos estabelecimentos de saúde
 npm run carga:overture            # lugares de saúde da Overture Maps (opcional: o arquivo já está no repositório)
 npm run carga:conferir            # corrige os pins (usa o cache das consultas)
 npm run amostras:gerar            # atualiza o plano B
@@ -163,7 +166,7 @@ Com `npm run seed:teste` / `npm run seed:limpar`, todas as linhas ficam com `is_
 ## Limitações conhecidas
 
 - **Dados do CNES:** o cadastro pode estar desatualizado (horário, telefone, unidade fechada). Confirme antes de ir.
-- **Pins:** 2.314 unidades continuam no ponto do CNES. Em 1.509 delas o ponto fica a até 1 km da rua do endereço (ou a menos de 50 m do prédio achado); as outras 805 não puderam ser conferidas (endereço não encontrado ou sem prova do bairro). As fontes de posição (Overture, OpenStreetMap) não são oficiais.
+- **Pins:** 1.528 unidades continuam no ponto do CNES. Em 910 delas o ponto fica a até 1 km da rua do endereço, sem conferência no nível do prédio; as outras 618 não puderam ser conferidas (endereço não encontrado ou sem prova do bairro). As fontes de posição (Overture, OpenStreetMap) não são oficiais.
 - **Regras pelo nome:** "acesso fechado", "hospital especializado" e "clínica da família × centro de saúde" são decididos pelo nome, porque o CNES não tem esses campos. Algum caso pode escapar.
 - **"Hospital geral 24 h"** usa o horário do cadastro. Não mede o tamanho real do hospital.
 - **Distâncias:** em linha reta. O caminho real aparece em "Como chegar".

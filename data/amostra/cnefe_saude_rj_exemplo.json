@@ -1,0 +1,51 @@
+{
+ "fonte": "IBGE – CNEFE, Censo Demográfico 2022",
+ "url": "https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/CSV/UF/33_RJ.zip",
+ "filtro": "COD_ESPECIE = 5 (estabelecimento de saúde); colunas COD_MUNICIPIO, CEP, DSC_LOCALIDADE, NOM_TIPO_SEGLOGR + NOM_TITULO_SEGLOGR + NOM_SEGLOGR, NUM_ENDERECO, LATITUDE, LONGITUDE, NV_GEO_COORD, DSC_ESTABELECIMENTO",
+ "colunas": [
+  "municipio",
+  "cep",
+  "localidade",
+  "rua",
+  "numero",
+  "lat",
+  "lon",
+  "nivel_coordenada",
+  "nome"
+ ],
+ "exemplo": [
+  [
+   3304557,
+   "22763011",
+   "CIDADE DE DEUS",
+   "RUA EDGARD WERNECK",
+   0,
+   -22.94732,
+   -43.360019,
+   1,
+   "UPA 24HS"
+  ],
+  [
+   3304557,
+   "22793000",
+   "BARRA DA TIJUCA",
+   "AVENIDA AYRTON SENNA",
+   0,
+   -22.994708,
+   -43.365485,
+   1,
+   "HOSPITAL E UPA"
+  ],
+  [
+   3304557,
+   "22745130",
+   "JACAREPAGUA",
+   "AVENIDA MENEZES CORTES",
+   0,
+   -22.924911,
+   -43.315028,
+   1,
+   "HOSPITAL FEDERAL"
+  ]
+ ]
+}
