@@ -7,6 +7,7 @@
 // Carregado sob demanda (lazy): o Leaflet só é baixado quando o mapa aparece.
 import { nomeBusca } from '../../shared/texto';
 import { mesmoBairro } from '../util/bairro';
+import { precisaoFraca, textoPrecisao } from '../util/localizacao';
 import { porPrioridade } from '../util/prioridade';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -63,7 +64,7 @@ type Ficha = {
 /** O que a busca pediu ao mapa: enquadrar um município ou partir de um ponto (localização ou CEP). */
 export type Alvo =
   | { tipo: 'municipio'; id: number; nome: string }
-  | { tipo: 'ponto'; lat: number; lon: number; rotulo: string; origem: 'gps' | 'cep' | 'bairro'; aproximado?: boolean; /** nome do município (só para bairro) */ municipio?: string; /** id do município (só para bairro) */ municipioId?: number }
+  | { tipo: 'ponto'; lat: number; lon: number; rotulo: string; origem: 'gps' | 'cep' | 'bairro'; aproximado?: boolean; /** nome do município (só para bairro) */ municipio?: string; /** erro da localização do aparelho, em metros */ precisaoM?: number; /** a pessoa arrastou o pin até o lugar certo */ marcado?: boolean; /** id do município (só para bairro) */ municipioId?: number }
   | null;
 type Origem = Extract<Alvo, { tipo: 'ponto' }>;
 /** Para onde o mapa voa (unidade escolhida na lista). */
@@ -300,27 +301,39 @@ function ContornoBairro({ bairro, margem = SEM_MARGEM, aoFalhar, aoAchar }: { ba
 }
 
 // Ponto de partida (localização ou CEP): marcador "você está aqui" e enquadramento com as unidades mais próximas.
-function MarcadorOrigem({ origem, perto, margem = SEM_MARGEM }: { origem: Origem | null; perto: { lat: number; lon: number }[]; margem?: Margem }) {
+function MarcadorOrigem({ origem, perto, margem = SEM_MARGEM, aoArrastar }: { origem: Origem | null; perto: { lat: number; lon: number }[]; margem?: Margem; aoArrastar?: (lat: number, lon: number) => void }) {
   const mapa = useMap();
   useEffect(() => {
     if (!origem) return;
-    const grupo = L.layerGroup([
-      L.circleMarker([origem.lat, origem.lon], { radius: 16, color: '#1F5F99', weight: 1, fillColor: '#1F5F99', fillOpacity: 0.15, interactive: false }),
-      L.circleMarker([origem.lat, origem.lon], { radius: 8, color: '#FFFFFF', weight: 3, fillColor: '#1F5F99', fillOpacity: 1 }).bindTooltip(
-        origem.origem === 'gps' ? 'Você está aqui' : origem.rotulo,
-        { permanent: true, direction: 'top', offset: [0, -10], className: 'rotulo-origem' },
-      ),
-    ]).addTo(mapa);
+    const gps = origem.origem === 'gps';
+    // Localização do aparelho: o ponto pode ser arrastado até o lugar certo (no computador a estimativa erra por km).
+    const ponto = L.marker([origem.lat, origem.lon], {
+      draggable: gps,
+      keyboard: false,
+      zIndexOffset: 1000, // fica por cima dos pins das unidades (senão não dá para pegar e arrastar)
+      icon: L.divIcon({ className: 'pin-origem', html: '<span></span>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+      title: gps ? 'Você está aqui. Arraste para ajustar.' : origem.rotulo,
+    }).bindTooltip(gps ? (origem.marcado ? 'Ponto que você marcou' : 'Você está aqui') : origem.rotulo, { permanent: true, direction: 'top', offset: [0, -12], className: 'rotulo-origem' });
+    if (gps && aoArrastar) ponto.on('dragend', () => { const c = ponto.getLatLng(); aoArrastar(c.lat, c.lng); });
+    const camadas: L.Layer[] = [ponto];
+    // Círculo de precisão: a área onde a pessoa provavelmente está (só quando o erro é grande o bastante para ver).
+    if (gps && !origem.marcado && origem.precisaoM && origem.precisaoM > 30)
+      camadas.unshift(L.circle([origem.lat, origem.lon], { radius: origem.precisaoM, color: '#1F5F99', weight: 1, dashArray: '4 4', fillColor: '#1F5F99', fillOpacity: 0.08, interactive: false }));
+    const grupo = L.layerGroup(camadas).addTo(mapa);
     return () => {
       grupo.remove();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [origem, mapa]);
-  // Enquadra a origem e as 5 unidades mais próximas (só quando a origem muda).
-  const chave = origem ? `${origem.lat},${origem.lon}` : '';
+  // Enquadra a origem e as 5 unidades mais próximas (só quando a origem muda; depois de arrastar o pin, o mapa fica parado).
+  const chave = origem && !origem.marcado ? `${origem.lat},${origem.lon}` : '';
   useEffect(() => {
     if (!origem) return;
     const pts: L.LatLngTuple[] = [[origem.lat, origem.lon], ...perto.slice(0, 5).map((p) => [p.lat, p.lon] as L.LatLngTuple)];
-    mapa.flyToBounds(L.latLngBounds(pts), { paddingTopLeft: [40 + (margem.esq ?? 0), margem.topo + 16], paddingBottomRight: [40, margem.base + 16], maxZoom: 16, animate: !prefereMenosMovimento(), duration: 0.8 });
+    const limites = L.latLngBounds(pts);
+    // Localização fraca: mostra o círculo inteiro, para a pessoa ver a área e arrastar o pin até a casa dela.
+    if (origem.origem === 'gps' && origem.precisaoM && origem.precisaoM > 300) limites.extend(L.latLng(origem.lat, origem.lon).toBounds(origem.precisaoM * 2));
+    mapa.flyToBounds(limites, { paddingTopLeft: [40 + (margem.esq ?? 0), margem.topo + 16], paddingBottomRight: [40, margem.base + 16], maxZoom: 16, animate: !prefereMenosMovimento(), duration: 0.8 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave, mapa]);
   return null;
@@ -636,7 +649,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
     if (p) {
       setMunicipioId(null);
       setEscolhida(null);
-      setOrigem({ tipo: 'ponto', lat: p.lat, lon: p.lon, rotulo: 'Você está aqui', origem: 'gps' });
+      setOrigem({ tipo: 'ponto', lat: p.lat, lon: p.lon, rotulo: 'Você está aqui', origem: 'gps', precisaoM: p.precisaoM });
     }
   };
 
@@ -717,7 +730,7 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
             <ContornoMunicipio id={municipioId} margem={margem} />
             {/* Bairro com contorno: o destaque é o contorno; o ponto e o enquadramento pelas unidades ficam para os outros casos. */}
             <ContornoBairro bairro={origem?.origem === 'bairro' && !bairroSemContorno ? origem : null} margem={margem} aoFalhar={() => setBairroSemContorno(true)} aoAchar={(lat, lon) => setOrigem((o) => (o?.origem === 'bairro' ? { ...o, lat, lon } : o))} />
-            <MarcadorOrigem origem={origem?.origem === 'bairro' && !bairroSemContorno ? null : origem} perto={perto} margem={margem} />
+            <MarcadorOrigem origem={origem?.origem === 'bairro' && !bairroSemContorno ? null : origem} perto={perto} margem={margem} aoArrastar={(lat, lon) => setOrigem((o) => (o?.origem === 'gps' ? { ...o, lat, lon, marcado: true, precisaoM: undefined } : o))} />
             <PinDestaque ficha={ficha} />
             <AjustarTamanho cheia={cheia} />
           </MapContainer>
@@ -792,8 +805,15 @@ export default function MapaUnidades({ alvo, modo = 'cartao', topo, aviso, cabec
             ))}
       </div>
     );
+    // Localização fraca (comum no computador): avisa e diz como acertar, antes da pergunta ou da lista.
+    const avisoPrecisao = origem?.origem === 'gps' && precisaoFraca(origem.precisaoM) && !ficha && !carregandoFicha && (
+      <p role="status" className="mb-1.5 rounded-campo bg-aviso-fundo px-2.5 py-1.5 text-[12.5px] leading-snug text-aviso-texto">
+        <strong>Sua localização veio aproximada ({textoPrecisao(origem.precisaoM!)}).</strong> No computador isso é comum. Para acertar, arraste o pin azul até sua casa ou digite seu CEP na busca.
+      </p>
+    );
     const conteudo = (
       <>
+          {avisoPrecisao}
           {ficha || carregandoFicha ? (
             <FichaUnidade ficha={ficha} carregando={carregandoFicha} aoFechar={() => setEscolhida(null)} distancia={distanciaFicha} />
           ) : origem && !escolheuTipo ? (
