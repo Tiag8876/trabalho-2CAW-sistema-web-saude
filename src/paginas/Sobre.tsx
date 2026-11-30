@@ -1,5 +1,5 @@
 // "Sobre os dados": de onde vêm os dados, de quando são e o que o app não faz.
-// Versão inicial; a versão completa (com todas as limitações e regras) chega na etapa 11.
+// Exigida pelo enunciado: fontes, data da última atualização de cada uma e os avisos de uso.
 import { useFontes } from '../dominio/fontes';
 import { formatarData } from '../util/datas';
 import { Cartao } from '../componentes/Cartao';
@@ -21,6 +21,17 @@ export function Sobre() {
             <strong>IBGE</strong>: lista de municípios, ponto central de cada município e população do Censo 2022. Coletado em{' '}
             {formatarData(f.ibge)}.
           </li>
+          <li>
+            <strong>Overture Maps Places</strong> (base aberta de lugares da Linux Foundation; apoio, não governamental): usada só para pôr o pin no prédio certo. Versão de
+            18/11/2026, baixada em 26/11/2026.
+          </li>
+          <li>
+            <strong>OpenStreetMap / Nominatim</strong> (apoio, não governamental): conferência do endereço das unidades (consultas de 21 a 27/11/2026), ponto do CEP e contorno dos bairros
+            (na hora da busca). Desenho do mapa: <strong>OpenFreeMap</strong>, com dados do OpenStreetMap.
+          </li>
+          <li>
+            <strong>BrasilAPI e ViaCEP</strong> (apoio, não governamentais): rua e bairro do CEP digitado, consultados na hora da busca.
+          </li>
         </ul>
       </Cartao>
       <Cartao>
@@ -35,8 +46,8 @@ export function Sobre() {
           <li>
             Em parte das unidades o ponto do mapa informado no CNES não bate com o endereço escrito. Conferimos cada unidade em duas bases abertas e gratuitas de apoio, não governamentais: a Overture Maps
             (lugares) e o OpenStreetMap (ruas e lugares). Em 435 unidades o pin foi para o próprio prédio achado na Overture Maps e em 53 para o prédio achado no OpenStreetMap; em 156 foi
-            para o endereço e a ficha avisa "Pin posicionado pelo endereço (aproximado)". Só movemos com o nome (ou tipo e rua) batendo e com prova do bairro do cadastro. Nas demais vale o ponto do CNES. O botão "Como chegar" usa sempre o endereço
-            escrito. A busca por CEP também usa o OpenStreetMap para achar o ponto.
+            para o endereço e a ficha avisa "Pin posicionado pelo endereço (aproximado)". Só movemos com o nome (ou tipo e rua) batendo e com prova do bairro do cadastro. Nas demais vale o ponto do CNES. O botão "Como chegar" vai até o pin quando ele foi
+            conferido no prédio e, nas demais, usa o endereço escrito. A busca por CEP também usa o OpenStreetMap para achar o ponto.
           </li>
           <li>
             O desenho do mapa (ruas, nomes, água e parques) vem do OpenFreeMap, feito com dados do OpenStreetMap: fonte de apoio, não governamental. Ele não mostra comércio nem outros
@@ -46,6 +57,8 @@ export function Sobre() {
             A busca por bairro usa o bairro escrito no cadastro de cada unidade no CNES (não existe lista oficial de bairros no IBGE). O ponto do bairro é a média das unidades dele,
             por isso é aproximado e só aparecem bairros que têm unidade.
           </li>
+          <li>As distâncias são em linha reta; o caminho de verdade aparece em "Como chegar". A ordem das listas é uma regra do site (UPA, clínica da família, hospital...), não uma recomendação médica.</li>
+          <li>"Perto de mim" só existe no celular: no computador o navegador estima a posição pela rede e erra por quilômetros. A localização é usada só no seu aparelho e não é enviada.</li>
           <li>Os dados podem estar desatualizados em relação à situação real de cada unidade. Confirme antes de ir.</li>
           <li>Nenhum dado pessoal é coletado: sem login, sem cookies de rastreio, sem analytics.</li>
         </ul>
