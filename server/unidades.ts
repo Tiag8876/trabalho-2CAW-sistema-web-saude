@@ -56,7 +56,7 @@ export type FichaUnidade = {
   st_neonatal: boolean;
   is_teste: boolean;
   /** 'cnes' = ponto do cadastro; 'endereco' = pin corrigido pelo endereço (aproximado). */
-  localizacao_origem: 'cnes' | 'endereco' | 'estabelecimento' | 'overture';
+  localizacao_origem: 'cnes' | 'endereco' | 'estabelecimento' | 'overture' | 'cnefe';
   /** endereço que acompanha o lugar escolhido como pin na Overture Maps (só quando o pin veio de lá) */
   rua_mapa: string | null;
   cep_mapa: string | null;

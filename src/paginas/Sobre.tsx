@@ -22,6 +22,10 @@ export function Sobre() {
             {formatarData(f.ibge)}.
           </li>
           <li>
+            <strong>CNEFE – Cadastro Nacional de Endereços para Fins Estatísticos</strong> (IBGE, Censo Demográfico 2022): endereço e coordenada, medida em campo pelo
+            recenseador, de cada estabelecimento de saúde. Usado para pôr o pin no endereço exato da unidade. Arquivo de 17/05/2024, baixado em 30/11/2026.
+          </li>
+          <li>
             <strong>Overture Maps Places</strong> (base aberta de lugares da Linux Foundation; apoio, não governamental): usada só para pôr o pin no prédio certo. Versão de
             18/11/2026, baixada em 26/11/2026.
           </li>
@@ -44,9 +48,9 @@ export function Sobre() {
             bombeiros, e unidades de presídios) e setores da secretaria que não atendem o público (vigilância, coordenação, farmácia, laboratório). Na lista, hospital aparece como "geral 24 h", "geral" ou "especializado", conforme o tipo e o horário cadastrados no CNES.
           </li>
           <li>
-            Em parte das unidades o ponto do mapa informado no CNES não bate com o endereço escrito. Conferimos cada unidade em duas bases abertas e gratuitas de apoio, não governamentais: a Overture Maps
-            (lugares) e o OpenStreetMap (ruas e lugares). Em 453 unidades o pin foi para o próprio prédio achado na Overture Maps e em 53 para o prédio achado no OpenStreetMap; em 154 foi
-            para o endereço e a ficha avisa "Pin posicionado pelo endereço (aproximado)". Só movemos com o nome (ou tipo e rua) batendo e com prova do bairro do cadastro. Nas demais vale o ponto do CNES. O botão "Como chegar" vai até o pin quando ele foi
+            Em parte das unidades o ponto do mapa informado no CNES não bate com o endereço escrito. Conferimos cada unidade, primeiro no CNEFE do IBGE (oficial) e depois em duas bases abertas de apoio, não governamentais: a Overture Maps
+            (lugares) e o OpenStreetMap (ruas e lugares). Em 1.068 unidades o pin está no endereço do CNEFE, em 242 no prédio achado na Overture Maps e em 31 no prédio achado no OpenStreetMap; em 105 foi
+            para o endereço e a ficha avisa "Pin posicionado pelo endereço (aproximado)". Só movemos com a mesma rua e o mesmo número (ou o nome) batendo e com prova do bairro do cadastro. Nas demais vale o ponto do CNES. O botão "Como chegar" vai até o pin quando ele foi
             conferido no prédio e, nas demais, usa o endereço escrito. A busca por CEP também usa o OpenStreetMap para achar o ponto.
           </li>
           <li>

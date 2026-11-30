@@ -5,7 +5,7 @@ export type EnderecoRota = { nome: string; logradouro: string | null; numero: st
 
 export function linkComoChegar(u: EnderecoRota): string | null {
   const base = 'https://www.google.com/maps/dir/?api=1&destination=';
-  if ((u.localizacao_origem === 'overture' || u.localizacao_origem === 'estabelecimento') && u.lat != null && u.lon != null) return `${base}${u.lat},${u.lon}`;
+  if ((u.localizacao_origem === 'overture' || u.localizacao_origem === 'estabelecimento' || u.localizacao_origem === 'cnefe') && u.lat != null && u.lon != null) return `${base}${u.lat},${u.lon}`;
   if (u.logradouro) {
     const numero = u.numero && /\d/.test(u.numero) ? u.numero : null;
     const partes = [[u.logradouro, numero].filter(Boolean).join(', '), u.bairro, u.municipio, 'RJ'].filter(Boolean);

@@ -44,7 +44,7 @@ type Ficha = {
   logradouro: string | null;
   numero: string | null;
   bairro: string | null;
-  localizacao_origem?: 'cnes' | 'endereco' | 'estabelecimento' | 'overture';
+  localizacao_origem?: 'cnes' | 'endereco' | 'estabelecimento' | 'overture' | 'cnefe';
   rua_mapa?: string | null;
   cep_mapa?: string | null;
   cep: string | null;
@@ -416,7 +416,7 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
   if (!ficha) return null;
   const c = CATEGORIAS[ficha.categoria];
   const enderecoCnes = [legivel(ficha.logradouro), ficha.numero && ficha.numero !== 'S/N' ? ficha.numero : ficha.numero ? 's/nº' : ''].filter(Boolean).join(', ');
-  // Pin conferido na Overture: mostra o endereço que acompanha esse lugar (bate com o pin); o do CNES fica numa linha pequena.
+  // Pin conferido (CNEFE do IBGE ou Overture): mostra o endereço que acompanha esse ponto; o do CNES fica numa linha pequena.
   const endereco = ficha.rua_mapa || enderecoCnes;
   const cep = formatarCep((ficha.rua_mapa ? ficha.cep_mapa : ficha.cep) ?? null);
   const cnesDifere = !!ficha.rua_mapa && nomeBusca(ficha.rua_mapa.replace(/\b(r|av|estr|pq|pca|rua|avenida|estrada|parque|praca)\b\.?/gi, '')) !== nomeBusca(`${ficha.logradouro ?? ''} ${ficha.numero ?? ''}`.replace(/\b(rua|r|av|avenida|estrada|est|parque|praca)\b/gi, ''));
@@ -492,7 +492,7 @@ function FichaUnidade({ ficha, carregando, aoFechar, distancia }: { ficha: Ficha
           </a>
         )}
         <p className="text-[11px] leading-tight text-texto-sec">
-          CNES {ficha.cnes}. {ficha.localizacao_origem === 'endereco' ? 'Pin posicionado pelo endereço (aproximado).' : ficha.localizacao_origem === 'estabelecimento' ? 'Pin conferido no OpenStreetMap.' : ficha.localizacao_origem === 'overture' ? 'Pin conferido na Overture Maps.' : 'Confirme o horário antes de ir.'}
+          CNES {ficha.cnes}. {ficha.localizacao_origem === 'endereco' ? 'Pin posicionado pelo endereço (aproximado).' : ficha.localizacao_origem === 'estabelecimento' ? 'Pin conferido no OpenStreetMap.' : ficha.localizacao_origem === 'overture' ? 'Pin conferido na Overture Maps.' : ficha.localizacao_origem === 'cnefe' ? 'Pin no endereço do CNEFE (IBGE, Censo 2022).' : 'Confirme o horário antes de ir.'}
         </p>
       </div>
     </article>
