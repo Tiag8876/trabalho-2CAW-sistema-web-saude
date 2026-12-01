@@ -4,7 +4,7 @@
 
 - **Link público:** https://2caw-sistema-saude.vercel.app
 - **Página "Sobre os dados":** https://2caw-sistema-saude.vercel.app/sobre
-- **Dupla:** _(seu nome)_ e Gabriel _(sobrenome)_ — Programação Web, sistema nº 5 do enunciado (`docs/atividade.pdf`)
+- **Dupla:** Tiago Gomes e Gabriel Nilo — Sistema nº 5 do enunciado (`docs/atividade.pdf`)
 
 > Projeto acadêmico. **Não é um serviço oficial do SUS ou do Ministério da Saúde.** Informativo: não substitui atendimento de saúde, não faz diagnóstico nem agendamento. Em emergência, ligue **192 (SAMU)**.
 
