@@ -603,6 +603,10 @@ Commits pequenos em português no formato `tipo: descrição` (`feat`, `fix`, `d
 | Privacidade e ética (10%) | sem dado pessoal; localização só no navegador; avisos "não substitui atendimento" e SAMU 192 fixos |
 | Apresentação (10%) | vídeo de até 5 minutos com o fluxo principal (entregue à parte) |
 
+## Licença e uso pelo poder público
+
+O código é aberto, sob a [licença MIT](LICENSE): qualquer órgão público, universidade ou pessoa pode usar, copiar, adaptar e publicar **sem custo e sem pedir autorização**, mantendo o aviso de licença. Os dados vêm de fontes públicas, e cada uma tem a própria licença (ver "Créditos dos dados").
+
 ## Créditos dos dados
 
 CNES/DATASUS – Ministério da Saúde; IBGE; ViaCEP; BrasilAPI; © colaboradores do OpenStreetMap (ODbL); OpenMapTiles; OpenFreeMap; Overture Maps Foundation.
