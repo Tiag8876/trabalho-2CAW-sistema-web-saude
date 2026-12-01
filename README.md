@@ -186,7 +186,11 @@ Com `npm run seed:teste` / `npm run seed:limpar`, todas as linhas ficam com `is_
 
 ## Prompts usados
 
-O pedido inicial, o plano aprovado e **cada pedido seguinte, com o que precisou ser corrigido**, estão em [`docs/prompts.md`](docs/prompts.md). As regras fixas do projeto, usadas como prompt-base em toda sessão, estão em [`CLAUDE.md`](CLAUDE.md).
+Usamos o Claude Code (assistente de IA) do começo ao fim, em etapas pequenas: cada pedido era testado e virava commit.
+
+- **[`docs/prompts-usados.md`](docs/prompts-usados.md): todos os prompts, na íntegra e em ordem.** São 60 mensagens, do pedido inicial (que traz o prompt-base e o prompt do MVP) até a entrega, mais as 10 respostas às perguntas de múltipla escolha que o assistente fez no caminho. Só foram omitidas a conexão do banco (senha) e informações internas do Neon.
+- [`docs/prompts.md`](docs/prompts.md): o que foi feito a partir de cada pedido e o que precisou ser corrigido.
+- [`CLAUDE.md`](CLAUDE.md): as regras fixas do projeto, lidas pelo assistente no começo de toda sessão.
 
 ## Organização do código
 
@@ -201,7 +205,7 @@ db/migrations/        esquema do banco em SQL
 data/amostra/         amostras reais (plano B) e registro das APIs
 data/geocode/         cache das consultas de posição (Nominatim, Overture)
 tests/                testes (Vitest)
-docs/                 enunciado e histórico de prompts
+docs/                 enunciado, prompts usados e histórico de cada pedido
 ```
 
 Commits pequenos em português no formato `tipo: descrição` (`feat`, `fix`, `dados`, `docs`, `estilo`, `teste`).
